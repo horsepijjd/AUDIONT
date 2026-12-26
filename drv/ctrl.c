@@ -171,6 +171,7 @@ NTSTATUS CtrlIoctl(CARD *c, PIRP irp, PIO_STACK_LOCATION sp)
         in.Connected = c->Type != HW_USB || UsbConnected(c);
         for (i = 0; i < DEV_KINDS; i++) CardNameFor(c, i, in.DevName[i], sizeof(in.DevName[i]));
         CardNameFor(c, DEV_KINDS, in.Name, sizeof(in.Name));
+        in.IoPort = c->IoPort; in.Dma = c->Dma; in.MemoryKB = c->MemoryKB;
         irp->IoStatus.Information = MIN(outl, sizeof(in));
         memcpy(buf, &in, irp->IoStatus.Information);
         return STATUS_SUCCESS;

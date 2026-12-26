@@ -163,8 +163,11 @@ NTSTATUS EngineInit(CARD *c)
         InitializeListHead(&c->Play[ms].Done);
     }
     for (ms = 0; ms < MAX_REC_STREAMS; ms++) InitializeListHead(&c->Rec[ms].Queue);
-    if (!OsAllocDma(&c->PlayRing, RING_BYTES, c->DmaUncached)) return STATUS_INSUFFICIENT_RESOURCES;
-    if (!OsAllocDma(&c->RecRing, RING_BYTES, c->DmaUncached)) return STATUS_INSUFFICIENT_RESOURCES;
+    if (!c->MidiOnly) {
+        if (!OsAllocDma(&c->PlayRing, RING_BYTES, c->DmaUncached)) return STATUS_INSUFFICIENT_RESOURCES;
+        if (!HW_IS_LEGACY(c->Type) && !OsAllocDma(&c->RecRing, RING_BYTES, c->DmaUncached))
+            return STATUS_INSUFFICIENT_RESOURCES;      /* (the old cards do not record) */
+    }
     KeInitializeDpc(&c->TimerDpc, TimerDpcRoutine, c);
     KeInitializeDpc(&c->IsrDpc, IsrDpcRoutine, c);
     KeInitializeTimer(&c->Timer);

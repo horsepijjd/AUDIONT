@@ -21,8 +21,8 @@
 #include "os.h"
 #include "ntsnd.h"
 
-#define AUDIONT_VERSION       0x0102      /* 1.2 (major in the high byte, minor in the low byte) */
-#define AUDIONT_VERSION_STR   "1.2"
+#define AUDIONT_VERSION       0x0103      /* 1.3 (major in the high byte, minor in the low byte) */
+#define AUDIONT_VERSION_STR   "1.3"
 #define MAX_CARDS             8
 #define MAX_PLAY_STREAMS      8
 #define MAX_REC_STREAMS       4
@@ -154,7 +154,22 @@ typedef struct _HWOPS {
 } HWOPS;
 
 typedef enum { HW_AC97_ICH = 1, HW_AC97_SIS, HW_AC97_NV, HW_AC97_ALI, HW_AC97_VIA,
-               HW_HDA, HW_USB, HW_LPE } HWTYPE;
+               HW_HDA, HW_USB, HW_LPE,
+               /* the old cards (default build): no driver for them in Windows NT 3.1 */
+               HW_PCSPK = 20, HW_LPTDAC, HW_GUS, HW_MPU401, HW_GUSMIDI, HW_OPL } HWTYPE;
+#define HW_IS_LEGACY(t) ((t) >= HW_PCSPK)
+
+/* a MIDI output the hardware plays itself: an MPU-401 / GUS MIDI port (external
+   synthesizer) or the GUS wavetable; used instead of the FM synthesizer.  Called at
+   PASSIVE_LEVEL (IOCTL_MIDI_PLAY), without the engine lock */
+struct _CARD;
+typedef struct _MIDIOPS {
+    void    (*Bytes)(struct _CARD *c, const UCHAR *p, ULONG n);
+    void    (*Reset)(struct _CARD *c);          /* all notes off, controllers reset */
+    void    (*Close)(struct _CARD *c);          /* the last MIDI handle went (optional) */
+    USHORT  Technology;                         /* MOD_MIDIPORT / MOD_WAVETABLE / MOD_SYNTH */
+    USHORT  Voices;
+} MIDIOPS;
 
 /* device kinds created per card */
 enum { DEV_WAVEOUT = 0, DEV_WAVEIN, DEV_MIDIOUT, DEV_AUX, DEV_CTRL, DEV_KINDS };
@@ -256,6 +271,14 @@ typedef struct _CARD {
     struct _USB_CARD   *Usb;
     void   *Sst;                /* Intel Smart Sound DSP (sst.c) */
     void   *SideAmp;            /* speaker amplifiers behind the HD Audio codec (sideamp.c) */
+    /* old cards (default build) */
+    void   *Legacy;             /* back-end state: pcspk.c, lptdac.c, gus.c, mpu401.c */
+    const MIDIOPS *MidiHw;      /* hardware MIDI out, used instead of the FM synthesizer */
+    BOOLEAN MidiOnly;           /* MIDI out only (MPU-401, GUS MIDI port): no wave devices */
+    BOOLEAN WantSynth;          /* card has no MIDI of its own: the FM synthesizer plays */
+    USHORT  IoPort;             /* ISA base port (0 = none) */
+    UCHAR   Dma;                /* ISA DMA channel (0xFF = none) */
+    ULONG   MemoryKB;           /* sample memory (GUS), 0 = none */
     /* devices */
     PDEVICE_OBJECT Devs[DEV_KINDS];
     ULONG   DevIndex[DEV_KINDS];
@@ -309,6 +332,8 @@ void     SynthMidiBytes(CARD *c, const UCHAR *p, ULONG n);   /* lock held */
 void     SynthReset(CARD *c);                                 /* lock held */
 BOOLEAN  SynthActive(CARD *c);
 void     SynthRender(CARD *c, LONG *mix, ULONG frames);
+void     SynthLoadBank(CARD *c);                              /* PASSIVE_LEVEL: FMBANK.BIN */
+void     SynthPrefetch(CARD *c, const UCHAR *p, ULONG n);     /* PASSIVE_LEVEL: wavetable instruments */
 NTSTATUS MidiOutIoctl(CARD *c, PIRP irp, PIO_STACK_LOCATION sp);
 
 /* ctrl.c */
@@ -351,6 +376,81 @@ extern const HWOPS g_ViaOps;
 extern const HWOPS g_HdaOps;
 BOOLEAN Ac97Probe(CARD *c);   /* fills Type/Ops/Desc based on ids */
 BOOLEAN HdaProbe(CARD *c);
+
+/* ------------------------------------------------------------------ */
+/* old cards: PC speaker, LPT DACs, Gravis UltraSound, MPU-401         */
+/* ------------------------------------------------------------------ */
+/* main.c: a card that is not a PCI function; Ops->Init finds / opens the hardware */
+CARD   *CardCreateLegacy(HWTYPE type, const HWOPS *ops, const char *desc, void *priv, USHORT port);
+void    LegacyScan(void);                /* legacy.c: finds and creates the old cards */
+
+/* isa.c: ISA DMA (8237), DMA memory below 16 MB, the parallel port addresses */
+BOOLEAN IsaAllocDma(DMA_BUFFER *b, ULONG size, BOOLEAN wide);   /* no 64 KB / 128 KB crossing */
+void    IsaDmaStart(ULONG ch, ULONG pa, ULONG bytes, BOOLEAN autoInit, BOOLEAN toMemory);
+void    IsaDmaStop(ULONG ch);
+ULONG   IsaDmaLeft(ULONG ch);            /* bytes left in the current cycle */
+USHORT  IsaLptPort(ULONG n);             /* BIOS data area address of LPT1..3, 0 if none */
+BOOLEAN IsaClaim(const char *who, USHORT port, USHORT len);    /* FALSE: another AUDIONT card has it */
+
+/* pit.c: the PIT sample clock for the PC speaker and the LPT DACs */
+enum { PIT_SPEAKER = 1, PIT_LPT_MONO, PIT_LPT_STEREO, PIT_LPT_DISNEY };
+#define PIT_RING   8192                  /* device samples (power of two) */
+typedef struct _PIT_CLIENT {
+    ULONG   Kind;                        /* PIT_xxx */
+    USHORT  Port;                        /* LPT data port */
+    UCHAR   Ctrl;                        /* LPT control register value (stereo: bit 0 = channel) */
+    UCHAR   Last[2];                     /* held while the ring is empty */
+    volatile ULONG Rd, Wr;               /* ring indices (ISR reads, DPC writes) */
+    volatile ULONG Holds;                /* ticks with the ring empty while active */
+    volatile BOOLEAN Active;
+    UCHAR   Ring[PIT_RING][2];
+} PIT_CLIENT;
+BOOLEAN PitUsable(void);                 /* single processor, standard (8259) HAL */
+ULONG   PitRate(void);                   /* the tick rate in Hz (registry PitRate) */
+ULONG   PitDivisor(void);                /* PIT counts per tick */
+BOOLEAN PitAttach(PIT_CLIENT *cl);       /* DISPATCH_LEVEL: the first client starts the clock */
+void    PitDetach(PIT_CLIENT *cl);       /* the last one stops it, the HAL's rate comes back */
+void    PitCheck(void);                  /* timer DPC: the HAL took the PIT back (timeBeginPeriod)? */
+ULONG   PitDump(char *buf, ULONG size);
+
+/* swout.c: playback through a ring the back-end feeds itself (PIT devices, GUS) */
+typedef struct _SWOUT {
+    ULONG     Rate;                      /* device rate */
+    ULONG     Channels;                  /* 1 or 2 */
+    ULONGLONG Pulled;                    /* engine frames read from the play ring */
+    ULONGLONG DevWritten, DevPlayed;     /* device frames given to / consumed by the hardware */
+    ULONG     Phase;                     /* box filter: input time into the current output, Q16 */
+    ULONG     Step;                      /* input frames per output frame, Q16 */
+    LONG      AccL, AccR;                /* box filter sums (Q16 weighted) */
+    ULONG     Starved;
+    RESAMPLER Rs;                        /* windowed sinc (16-bit devices) */
+    BOOLEAN   Sinc;
+} SWOUT;
+void      SwInit(SWOUT *s, ULONG rate, ULONG channels, BOOLEAN sinc);
+void      SwFree(SWOUT *s);
+void      SwReset(SWOUT *s);
+ULONG     SwPull(CARD *c, SWOUT *s, LONG *out, ULONG frames);   /* device frames, stereo LONG pairs */
+ULONGLONG SwPlayCount(SWOUT *s);         /* engine frames heard */
+ULONG     SwWant(SWOUT *s, ULONG leadMs);   /* device frames to add to keep leadMs queued */
+
+/* midi.c: running status / message parser shared by the hardware synthesizers */
+typedef struct _MIDIPARSE {
+    UCHAR Status, Need, Have, Data[2];
+    BOOLEAN InSysex;
+    ULONG SysexLen;
+    UCHAR Sysex[64];
+} MIDIPARSE;
+typedef void (*MIDI_MSG_FN)(void *ctx, UCHAR st, UCHAR d1, UCHAR d2);
+typedef void (*MIDI_SYSEX_FN)(void *ctx, const UCHAR *m, ULONG n);
+void    MidiParse(MIDIPARSE *p, const UCHAR *b, ULONG n, MIDI_MSG_FN msg, MIDI_SYSEX_FN sx, void *ctx);
+ULONG   MidiMsgLen(UCHAR st);
+
+/* mpu401.c / gus.c */
+extern const HWOPS g_PcSpkOps, g_LptDacOps, g_GusOps, g_MpuOps, g_GusMidiOps, g_OplOps;
+BOOLEAN MpuProbe(USHORT port);
+BOOLEAN OplProbe(USHORT port, BOOLEAN *opl3);       /* opl.c: an OPL2 / OPL3 FM chip */
+BOOLEAN GusProbe(USHORT port);
+BOOLEAN LptDacDetect(USHORT port, ULONG *kind);   /* Disney Sound Source / FTL adapter */
 
 /* sideamp.c: I2C / SPI speaker amplifiers fed over I2S by the HD Audio codec (CS35L41, CS35L56) */
 BOOLEAN SideAmpProbe(CARD *c, ULONG codecVendor, ULONG codecSubsys);   /* passive level, after the codec probe */

@@ -130,6 +130,12 @@ typedef struct {
 #define AUXCAPS_AUXIN            2
 #define MOD_SYNTH                2
 #define MOD_MIDIPORT            1
+#ifndef MOD_SQSYNTH
+#define MOD_SQSYNTH             3
+#define MOD_FMSYNTH             4
+#define MOD_MAPPER              5
+#define MOD_WAVETABLE           6
+#endif
 #define MM_MICROSOFT             1
 
 #include "audiontio.h"

@@ -1,0 +1,6 @@
+1 ICON "audmix.ico"
+STRINGTABLE
+BEGIN
+    1, "AUDIONT"
+    2, "Settings of the AUDIONT sound driver"
+END

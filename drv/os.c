@@ -526,6 +526,54 @@ ULONG OsRegGetDword(const WCHAR *name, ULONG def)
     return RegQuery(name, REG_DWORD, &v, 4) == 4 ? v : def;
 }
 
+/* a REG_SZ value as ASCII (FALSE: not set) */
+BOOLEAN OsRegGetString(const WCHAR *name, char *out, ULONG size)
+{
+    WCHAR w[128];
+    ULONG n = RegQuery(name, REG_SZ, w, sizeof(w) - 2), i;
+    if (!n || !size) return FALSE;
+    w[n / 2] = 0;
+    for (i = 0; i + 1 < size && w[i]; i++) out[i] = w[i] < 128 ? (char)w[i] : '_';
+    out[i] = 0;
+    return i > 0;
+}
+
+/* part of a file below <SystemRoot>\System32\drivers\audiont\ (or an absolute NT path
+   "\??\C:\..." / "\SystemRoot\..."): PASSIVE_LEVEL; returns the bytes read, the file
+   size in *total */
+ULONG OsReadFilePart(const char *rel, ULONG off, PVOID buf, ULONG len, ULONG *total)
+{
+    WCHAR path[200];
+    static const char pre[] = "\\SystemRoot\\System32\\drivers\\audiont\\";
+    OBJECT_ATTRIBUTES oa; UNICODE_STRING us; IO_STATUS_BLOCK io; HANDLE h = NULL;
+    FILE_STANDARD_INFORMATION fi;
+    LARGE_INTEGER o;
+    ULONG i, n = 0, got = 0;
+    NTSTATUS st;
+    if (KeGetCurrentIrql() != PASSIVE_LEVEL) return 0;
+    if (rel[0] != '\\') for (i = 0; pre[i]; i++) path[n++] = (WCHAR)pre[i];
+    for (i = 0; rel[i] && n < 198; i++) path[n++] = (WCHAR)rel[i];
+    path[n] = 0;
+    RtlInitUnicodeString(&us, path);
+    oa.Length = sizeof(oa); oa.RootDirectory = NULL; oa.ObjectName = &us;
+    oa.Attributes = OBJ_CASE_INSENSITIVE; oa.SecurityDescriptor = NULL; oa.SecurityQualityOfService = NULL;
+    st = ZwCreateFile(&h, GENERIC_READ | SYNCHRONIZE, &oa, &io, NULL, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ,
+                      FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE, NULL, 0);
+    if (!NT_SUCCESS(st)) { LOGV("file %s: %08x", rel, st); return 0; }
+    if (total) {
+        memset(&fi, 0, sizeof(fi));
+        *total = NT_SUCCESS(ZwQueryInformationFile(h, &io, &fi, sizeof(fi), FileStandardInformation))
+                 ? fi.EndOfFile.u.LowPart : 0;
+    }
+    if (len) {
+        o.QuadPart = off;
+        st = ZwReadFile(h, NULL, NULL, NULL, &io, buf, len, &o, NULL);
+        if (NT_SUCCESS(st)) got = (ULONG)io.Information;
+    }
+    ZwClose(h);
+    return got;
+}
+
 ULONG OsRegGetBinary(const WCHAR *name, PVOID data, ULONG len)
 {
     return RegQuery(name, REG_BINARY, data, len);

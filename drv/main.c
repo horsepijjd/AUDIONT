@@ -12,6 +12,12 @@ void AudiontSetDriver(PDRIVER_OBJECT drv)
     g_Driver = drv;
 }
 
+/* the PIT sample clock hooked IRQ 0: the driver must stay in memory (pit.c) */
+void AudiontNoUnload(void)
+{
+    if (g_Driver) g_Driver->DriverUnload = NULL;
+}
+
 static const char *g_KindName[DEV_KINDS] = { "WaveOut", "WaveIn", "MidiOut", "MMAux", "AudioNT" };
 /* "standard" names are seen by mmdrv.dll; private names are used by audiont.dll */
 static const char *g_KindNamePriv[DEV_KINDS] = { "AudntWaveOut", "AudntWaveIn", "AudntMidiOut", "AudntAux", "AudioNT" };
@@ -100,6 +106,8 @@ NTSTATUS NTAPI AudiontDispatch(PDEVICE_OBJECT dev, PIRP irp)
     case IRP_MJ_CREATE:
         if (ext->Kind == DEV_WAVEIN && !c->CanRecord) st = STATUS_NO_SUCH_DEVICE;
         else if (ext->Kind == DEV_MIDIOUT) {
+            /* the first program: the FM instrument bank file is read (again) */
+            if (c->Synth && !c->SynthOpen) SynthLoadBank(c);
             EngineLock(c); c->SynthOpen++; EngineUnlock(c);
         }
         if (NT_SUCCESS(st) && ext->Kind != DEV_CTRL) OsAtomicInc(&c->OpenHandles);
@@ -115,7 +123,10 @@ NTSTATUS NTAPI AudiontDispatch(PDEVICE_OBJECT dev, PIRP irp)
             if (c->SynthOpen) c->SynthOpen--;
             SynthReset(c);
             EngineUnlock(c);
-            if (!c->Synth) UsbMidiReset(c);
+            if (!c->Synth && c->MidiHw) {
+                c->MidiHw->Reset(c);
+                if (!c->SynthOpen && c->MidiHw->Close) c->MidiHw->Close(c);
+            } else if (!c->Synth) UsbMidiReset(c);
         }
         break;
     case IRP_MJ_WRITE:
@@ -175,10 +186,11 @@ void CardCreateDevs(CARD *c)
 {
     ULONG k;
     for (k = 0; k < DEV_KINDS; k++) {
+        if (c->MidiOnly && k != DEV_MIDIOUT && k != DEV_CTRL) continue;
         if (k == DEV_WAVEIN && !c->CanRecord) continue;
         if (k == DEV_WAVEOUT && c->Type == HW_USB && !c->Lines[LINE_WAVE].Present) continue;
         if (k == DEV_AUX && c->Type == HW_USB && !c->Lines[LINE_WAVE].Present) continue;
-        if (k == DEV_MIDIOUT && !c->Synth && !(c->Type == HW_USB && UsbMidiOut(c, NULL, 0))) continue;
+        if (k == DEV_MIDIOUT && !c->Synth && !c->MidiHw && !(c->Type == HW_USB && UsbMidiOut(c, NULL, 0))) continue;
         CreateDev(c, k);
     }
     if (c->Devs[DEV_CTRL]) IoRegisterShutdownNotification(c->Devs[DEV_CTRL]);
@@ -260,7 +272,10 @@ ULONG CardNameFor(CARD *c, ULONG kind, char *buf, ULONG size)
         for (k = 0; base[k] && base[k] == other[k]; k++) ;
         if (base[k] == other[k]) { OsSprintf(dup, sizeof(dup), " #%u", c->Index + 1); break; }
     }
-    if (kind == DEV_MIDIOUT) suf = c->Synth ? " Synth" : " MIDI";
+    if (kind == DEV_MIDIOUT)
+        suf = c->Synth ? " Synth" : !c->MidiHw ? " MIDI" :
+              c->MidiHw->Technology == MOD_MIDIPORT ? (c->MidiOnly ? " MIDI" : " MIDI Out") :
+              c->MidiHw->Technology == MOD_FMSYNTH ? " Synth" : " Wavetable";
     else if (kind == DEV_AUX) suf = " Volume";
     else if (kind == DEV_WAVEIN && (c->Type != HW_USB || c->Lines[LINE_WAVE].Present)) suf = " In";
     else if (kind == DEV_CTRL) suf = " Mixer";
@@ -284,9 +299,11 @@ static void FreeCard(CARD *c)
     if (c->Mmio) OsUnmapMmio(c->Mmio, c->MmioSize);
     OsFree(c->Ac97);
     OsFree(c->Hda);
+    OsFree(c->Legacy);
     OsFree(c);
 }
 
+#ifdef AUDIONT_MODERN
 /* 64-bit BARs placed above 4 GB by the firmware are moved below 4 GB */
 #define RL_CFG32(b, d, f, o)     PciRead32(b, d, f, o)
 #define RL_CFGW32(b, d, f, o, v) PciWrite32(b, d, f, o, v)
@@ -376,6 +393,7 @@ static void PciPrepare(CARD *c)
         }
     }
 }
+#endif /* AUDIONT_MODERN */
 
 /* tears a card down completely (its devices disappear) */
 void CardDestroy(CARD *c)
@@ -407,6 +425,7 @@ static CARD *CardFinish(CARD *c, ULONG slot)
 
 /* the card in PCI function bus:dev.fn, NULL if it is not a usable sound controller;
    Int: the interrupt Plug and Play gave it (Windows 2000 / XP), NULL to find it from the IRQ line */
+#ifdef AUDIONT_MODERN
 CARD *CardProbe(ULONG bus, ULONG dev, ULONG fn, const CARD_INT *Int)
 {
     CARD *c;
@@ -481,6 +500,43 @@ CARD *CardProbeAcpi(USHORT devId, ULONG mem0, ULONG mem1, BOOLEAN flag)
     }
     return CardFinish(c, slot);
 }
+#endif /* AUDIONT_MODERN */
+
+/* an ISA card, the PC speaker or an LPT DAC: no PCI function; priv is the back-end's
+   state (c->Legacy), port its base port.  Ops->Init checks the hardware */
+CARD *CardCreateLegacy(HWTYPE type, const HWOPS *ops, const char *desc, void *priv, USHORT port)
+{
+    CARD *c;
+    NTSTATUS st;
+    ULONG slot;
+    for (slot = 0; slot < MAX_CARDS && g_Cards[slot]; slot++) ;
+    if (!priv) return NULL;
+    if (slot >= MAX_CARDS || !(c = OsAlloc(sizeof(CARD)))) { OsFree(priv); return NULL; }
+    c->Index = slot;
+    c->Type = type;
+    c->Ops = ops;
+    c->Legacy = priv;
+    c->IoPort = port;
+    c->Dma = 0xFF;
+    c->Bus = c->Dev = c->Fn = 0xFF;
+    OsSprintf(c->Desc, sizeof(c->Desc), "%s", desc);
+    c->MidiOnly = type == HW_MPU401 || type == HW_GUSMIDI || type == HW_OPL;    /* no DMA rings for them */
+    CtrlInit(c);
+    st = EngineInit(c);
+    if (NT_SUCCESS(st)) st = c->Ops->Init(c);
+    if (!NT_SUCCESS(st)) {
+        LOGE("card%u: %s: initialisation failed (%x)", c->Index, desc, st);
+        if (c->Ops->Shutdown) c->Ops->Shutdown(c);
+        FreeCard(c);
+        return NULL;
+    }
+    if (c->MidiOnly) {
+        c->Lines[LINE_WAVE].Present = FALSE;
+        c->Lines[LINE_SYNTH].HwVolume = TRUE;    /* the instrument's own volume */
+    }
+    LOGI("card%u: %s at %x", c->Index, c->Desc, port);
+    return CardFinish(c, slot);
+}
 
 /* Plug and Play took the function away: the card goes, its slot is free again */
 void CardRemove(CARD *c)
@@ -492,6 +548,7 @@ void CardRemove(CARD *c)
     CardDestroy(c);
 }
 
+#ifdef AUDIONT_MODERN
 static void ScanPci(void)
 {
     ULONG bus, dev, fn, maxbus = OsRegGetDword(L"MaxPciBus", 255);
@@ -510,6 +567,7 @@ static void ScanPci(void)
         }
     }
 }
+#endif /* AUDIONT_MODERN */
 
 /* ------------------------------------------------------------------ */
 void AudiontUnloadAll(void)
@@ -552,13 +610,19 @@ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
     drv->DriverUnload = DriverUnload;
 
     g_StdNames = OsRegGetDword(L"StandardNames", 1) ? TRUE : FALSE;
+    usb = FALSE;
+#ifdef AUDIONT_MODERN
     AudiontRelocateAll();                    /* every BAR above 4 GB goes below 4 GB */
     ScanPci();
     LpeScanAcpi();                           /* Bay Trail / Cherry Trail / Broadwell DSPs in ACPI mode */
+#endif
+    LegacyScan();                            /* GUS, LPT DACs, MPU-401, PC speaker */
+#ifdef AUDIONT_MODERN
     /* USB audio devices come and go through USBNT; stay loaded for them */
     usb = OsRegGetDword(L"UsbAudio", 1) ? UsbAudInit() : FALSE;
+#endif
     if (!g_CardCount && !usb) {
-        LOGI("no supported AC'97 / HD Audio controller found");
+        LOGI("no supported sound hardware found");
         return STATUS_NO_SUCH_DEVICE;
     }
     return STATUS_SUCCESS;

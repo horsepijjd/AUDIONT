@@ -6,6 +6,17 @@
  *   options: /s silent (no messages), /r restart without asking,
  *            /mmdrv  use the stock mmdrv.dll instead of audiont.dll
  *            /nomapper  leave the MIDI mapper alone
+ *            /icons  add the extras: an AUDIONT group in Program Manager and an AUDIONT
+ *                    icon in Control Panel (/group, /cpl: only one of them);
+ *            /stock  no extras (the default of /s); without either setup asks.  The
+ *                    extras are optional: the settings (with the mixer and the
+ *                    uninstall) are always in Control Panel -> Drivers -> AUDIONT ->
+ *                    Setup (NT 4.0: Multimedia -> Devices; 2000 / XP: the device's
+ *                    Properties -> Audio Devices), as for any sound driver
+ *   old cards (written to Services\audiont\Parameters; "auto" removes the value):
+ *            /lptdac=none|covox|stereo|disney|soundjr|ftl|auto   /lptport=378
+ *            /speaker=on|off   /gus=on|off   /gusport=220   /gusdma=1
+ *            /mpu=on|off   /mpuport=330   /synth=0|1|2   /pitrate=18000
  *
  * Works on Windows NT 3.1, 3.5, 3.51 and 4.0, and on Windows 2000 / XP
  * (x86 and x64), where audiont.sys is a Plug and Play driver installed from
@@ -20,12 +31,71 @@
 #define SVC_KEY    L"SYSTEM\\CurrentControlSet\\Services\\audiont"
 #define PARAM_KEY  L"SYSTEM\\CurrentControlSet\\Services\\audiont\\Parameters"
 #define DRV32_KEY  L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Drivers32"
+#define DESC_KEY   L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\drivers.desc"
+#define DRV_DESC   L"AUDIONT sound driver"
 #define TITLE      L"AUDIONT Setup"
 
 static BOOL g_Silent, g_Reboot, g_Mmdrv, g_NoMapper, g_Pnp, g_Mapper;
+static int g_Group = -1, g_Cpl = -1;     /* the extras: 1 add, 0 not, -1 ask (/s: not) */
 static WCHAR g_SrcDir[MAX_PATH], g_SysDir[MAX_PATH], g_DrvDir[MAX_PATH];
 static WCHAR g_Log[4096];
 static BOOL g_NeedReboot;
+
+/* settings of the old cards given on the command line: value, or ~0 = remove */
+static struct { const WCHAR *Opt, *Name; DWORD Val; BOOL Set; int Hex; } g_Opt[] = {
+    { L"/lptdac=", L"LptDac" }, { L"/lptport=", L"LptPort", 0, 0, 1 }, { L"/speaker=", L"PcSpeaker" },
+    { L"/gus=", L"Gus" }, { L"/gusport=", L"GusPort", 0, 0, 1 }, { L"/gusdma=", L"GusDma" },
+    { L"/mpu=", L"Mpu401" }, { L"/mpuport=", L"MpuPort", 0, 0, 1 }, { L"/synth=", L"Synth" },
+    { L"/pitrate=", L"PitRate" },
+};
+
+static DWORD OptValue(const WCHAR *v, int hex)
+{
+    static const WCHAR *words[] = { L"none", L"covox", L"stereo", L"disney", L"soundjr", L"ftl" };
+    DWORD n = 0, i;
+    if (!u_wcsicmp(v, L"auto")) return ~0UL;
+    if (!u_wcsicmp(v, L"on")) return 1;
+    if (!u_wcsicmp(v, L"off")) return 0;
+    for (i = 0; i < 6; i++) if (!u_wcsicmp(v, words[i])) return i;
+    for (; *v; v++) {
+        int d = *v >= '0' && *v <= '9' ? *v - '0' : (*v | 32) >= 'a' && (*v | 32) <= 'f' ? (*v | 32) - 'a' + 10 : -1;
+        if (d < 0 || (!hex && d > 9)) break;
+        n = n * (hex ? 16 : 10) + d;
+    }
+    return n;
+}
+
+static BOOL ParseOpt(const WCHAR *a)
+{
+    unsigned i, k;
+    for (i = 0; i < sizeof(g_Opt) / sizeof(g_Opt[0]); i++) {
+        const WCHAR *o = g_Opt[i].Opt;
+        for (k = 0; o[k] && (a[k] | 32) == (o[k] | 32); k++) ;
+        if (o[k]) continue;
+        g_Opt[i].Val = OptValue(a + k, g_Opt[i].Hex);
+        g_Opt[i].Set = TRUE;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void RegDel(HKEY root, const WCHAR *key, const WCHAR *name);
+static BOOL RegSetDw(HKEY root, const WCHAR *key, const WCHAR *name, DWORD v);
+static void Log(const WCHAR *s);
+static void ApplyOpts(void)
+{
+    unsigned i;
+    WCHAR line[96];
+    for (i = 0; i < sizeof(g_Opt) / sizeof(g_Opt[0]); i++) {
+        if (!g_Opt[i].Set) continue;
+        if (g_Opt[i].Val == ~0UL) { RegDel(HKEY_LOCAL_MACHINE, PARAM_KEY, g_Opt[i].Name); wsprintfW(line, L"%s: automatic", g_Opt[i].Name); }
+        else {
+            RegSetDw(HKEY_LOCAL_MACHINE, PARAM_KEY, g_Opt[i].Name, g_Opt[i].Val);
+            wsprintfW(line, g_Opt[i].Hex ? L"%s = %xh" : L"%s = %u", g_Opt[i].Name, g_Opt[i].Val);
+        }
+        Log(line);
+    }
+}
 
 /* every step goes to the console at once (setup is a console program: started from cmd it
    shows what it is doing instead of looking idle until the final message) and to the log */
@@ -217,7 +287,7 @@ static BOOL InstallService(void)
                                   L"\\SystemRoot\\System32\\drivers\\audiont.sys", L"Base", 0, 0, 0, 0, 0);
         Log(ok ? L"service updated" : L"ChangeServiceConfig failed");
     } else {
-        svc = CreateServiceW(scm, SVC_NAME, L"AUDIONT AC'97 / HD Audio", SERVICE_ALL_ACCESS,
+        svc = CreateServiceW(scm, SVC_NAME, L"AUDIONT Sound Driver", SERVICE_ALL_ACCESS,
                              SERVICE_KERNEL_DRIVER, SERVICE_SYSTEM_START, SERVICE_ERROR_IGNORE,
                              L"\\SystemRoot\\System32\\drivers\\audiont.sys", L"Base", 0, 0, 0, 0);
         ok = svc != 0;
@@ -324,10 +394,47 @@ static void MakeGroup(void)
     WCHAR cmd[1024];
     Progman(L"[DeleteGroup(AUDIONT)]");
     wsprintfW(cmd, L"[CreateGroup(AUDIONT)][AddItem(%s\\audmix.exe,AUDIONT Mixer,%s\\audmix.exe,0)]"
+                   L"[AddItem(%s\\audmix.exe /settings,AUDIONT Settings,%s\\audmix.exe,0)]"
                    L"[AddItem(%s\\audtest.exe,AUDIONT Diagnostics,%s\\audtest.exe,0)]"
                    L"[AddItem(%s\\audsetup.exe /u,Uninstall AUDIONT,%s\\audsetup.exe,1)]",
-              g_SysDir, g_SysDir, g_SysDir, g_SysDir, g_SysDir, g_SysDir);
+              g_SysDir, g_SysDir, g_SysDir, g_SysDir, g_SysDir, g_SysDir, g_SysDir, g_SysDir);
     Progman(cmd);
+}
+
+/* the extras (Program Manager group, Control Panel icon) are optional: without them
+   Windows looks as it did, and everything is in the Drivers applet's Setup */
+static void AskIcons(void)
+{
+    int yes = 0;
+    if (g_Group >= 0 && g_Cpl >= 0) return;
+    if (!g_Silent)
+        yes = MessageBoxW(0, L"Add AUDIONT icons to Windows?\r\n\r\n"
+                             L"  - an AUDIONT group in Program Manager (Mixer, Settings, Diagnostics, Uninstall)\r\n"
+                             L"  - an AUDIONT icon in Control Panel (the settings)\r\n\r\n"
+                             L"They are not needed: the settings, the mixer and the uninstall are also in "
+                             L"Control Panel -> Drivers -> AUDIONT sound driver -> Setup (Windows NT 4.0: "
+                             L"Multimedia -> Devices -> Properties -> Settings), as for any sound driver. "
+                             L"Choose No to keep Windows as it looks now.",
+                          TITLE, MB_YESNO | MB_ICONQUESTION) == IDYES;
+    if (g_Group < 0) g_Group = yes;
+    if (g_Cpl < 0) g_Cpl = yes;
+}
+
+static void Extras(void)
+{
+    if (g_Cpl > 0) CopyOne(L"audiont.cpl", g_SysDir, 0);
+    else DeleteOne(g_SysDir, L"audiont.cpl");           /* from an earlier installation */
+    if (g_Group > 0) { MakeGroup(); Log(L"AUDIONT group created"); }
+    else Progman(L"[DeleteGroup(AUDIONT)]");
+    if (g_Cpl > 0) Log(L"Control Panel icon AUDIONT added");
+    Log(L"settings: Control Panel -> Drivers -> AUDIONT sound driver -> Setup");
+}
+
+/* the name the Drivers applet (NT 4.0: Multimedia -> Devices) shows for audiont.dll */
+static void SetDesc(BOOL on)
+{
+    if (on) RegSetSz(HKEY_LOCAL_MACHINE, DESC_KEY, L"audiont.dll", DRV_DESC);
+    else RegDel(HKEY_LOCAL_MACHINE, DESC_KEY, L"audiont.dll");
 }
 
 /* ------------------------------------------------------------------ */
@@ -349,27 +456,31 @@ static int Install(void)
     BOOL ok = TRUE;
     wsprintfW(msg, L"Windows NT %d.%d build %d", (int)(ver & 0xFF), (int)((ver >> 8) & 0xFF), (int)(ver >> 16) & 0x7FFF);
     Log(msg);
+    AskIcons();
     Say(L"copying the driver and the tools ...");
     ok &= CopyOne(L"audiont.sys", g_DrvDir, 0);
     ok &= CopyOne(L"audiont.dll", g_SysDir, 0);
     CopyOne(L"audmix.exe", g_SysDir, 0);
     CopyOne(L"audtest.exe", g_SysDir, 0);
+    CopyOne(L"audbank.exe", g_SysDir, 0);
     CopyOne(L"setup.exe", g_SysDir, L"audsetup.exe");
     CopyFw();
     if (!ok) goto fail;
     Say(L"creating the audiont service ...");
     if (!InstallService()) goto fail;
     RegSetDw(HKEY_LOCAL_MACHINE, PARAM_KEY, L"StandardNames", g_Mmdrv ? 1 : 0);
+    ApplyOpts();
     if (!g_Mmdrv) {
         RegisterType(L"wave", used);
         RegisterType(L"midi", used);
         RegisterType(L"aux", used);
         RegisterType(L"mixer", used);
+        SetDesc(TRUE);
         if (!g_NoMapper) {
             if (RegGetSz(HKEY_LOCAL_MACHINE, DRV32_KEY, L"midimapper", old, MAX_PATH) && u_wcsicmp(old, L"audiont.dll"))
                 RegSetSz(HKEY_LOCAL_MACHINE, PARAM_KEY, L"OldMidiMapper", old);
             RegSetSz(HKEY_LOCAL_MACHINE, DRV32_KEY, L"midimapper", L"audiont.dll");
-            Log(L"MIDI mapper routed to the AUDIONT synthesizer");
+            Log(L"MIDI mapper routed to the first AUDIONT MIDI device");
         }
     } else {
         UnregisterDrivers();
@@ -377,7 +488,7 @@ static int Install(void)
         if (!RegGetSz(HKEY_LOCAL_MACHINE, DRV32_KEY, L"midi", old, MAX_PATH)) RegSetSz(HKEY_LOCAL_MACHINE, DRV32_KEY, L"midi", L"mmdrv.dll");
         Log(L"compatibility mode: devices served by mmdrv.dll");
     }
-    MakeGroup();
+    Extras();
     wsprintfW(msg, L"AUDIONT has been installed.\r\n\r\n%s\r\nRestart Windows NT now to start the driver?", g_Log);
     if (g_Reboot || Msg(msg, MB_YESNO | MB_ICONINFORMATION) == IDYES) Restart();
     return 0;
@@ -392,6 +503,7 @@ static int Uninstall(void)
     WCHAR msg[5000];
     if (!g_Silent && Msg(L"Remove the AUDIONT sound driver?", MB_YESNO | MB_ICONQUESTION) != IDYES) return 1;
     UnregisterDrivers();
+    SetDesc(FALSE);
     Say(L"stopping and removing the audiont service ...");
     RemoveService();
     DeleteOne(g_DrvDir, L"audiont.sys");
@@ -399,6 +511,8 @@ static int Uninstall(void)
     DeleteOne(g_SysDir, L"audiont.dll");
     DeleteOne(g_SysDir, L"audmix.exe");
     DeleteOne(g_SysDir, L"audtest.exe");
+    DeleteOne(g_SysDir, L"audbank.exe");
+    DeleteOne(g_SysDir, L"audiont.cpl");
     DeleteOne(g_SysDir, L"audsetup.exe");
     Progman(L"[DeleteGroup(AUDIONT)]");
     wsprintfW(msg, L"AUDIONT has been removed.\r\n\r\n%s\r\nRestart Windows NT now?", g_Log);
@@ -442,6 +556,8 @@ static void Args(WCHAR *a)
     a[0] = 0;
     if (g_Silent) u_wcscat(a, L" /s");
     if (g_Mapper) u_wcscat(a, L" /mapper");
+    u_wcscat(a, g_Group > 0 ? L" /group" : L" /nogroup");
+    u_wcscat(a, g_Cpl > 0 ? L" /cpl" : L" /nocpl");
 }
 
 static int Install5(void)
@@ -454,16 +570,19 @@ static int Install5(void)
     wsprintfW(msg, L"Windows %d.%d build %d (%s)", (int)(ver & 0xFF), (int)((ver >> 8) & 0xFF),
               (int)(ver >> 16) & 0x7FFF, sizeof(void *) == 8 ? L"x64" : (P5Wow64() ? L"32 bit part on x64" : L"x86"));
     Log(msg);
+    if (!g_Pnp) AskIcons();
     /* the WinMM driver and the tools of this architecture (System32 or, for 32 bit, SysWOW64) */
     Say(L"copying the WinMM driver and the tools ...");
     if (!CopyOne(L"audiont.dll", g_SysDir, 0)) goto fail;
     CopyOne(L"audmix.exe", g_SysDir, 0);
     CopyOne(L"audtest.exe", g_SysDir, 0);
+    CopyOne(L"audbank.exe", g_SysDir, 0);
     CopyOne(L"setup.exe", g_SysDir, L"audsetup.exe");
     RegisterType(L"wave", used);
     RegisterType(L"midi", used);
     RegisterType(L"aux", used);
     RegisterType(L"mixer", used);
+    SetDesc(TRUE);
     if (g_Mapper) {
         if (RegGetSz(HKEY_LOCAL_MACHINE, DRV32_KEY, L"midimapper", old, MAX_PATH) && u_wcsicmp(old, L"audiont.dll"))
             RegSetSz(HKEY_LOCAL_MACHINE, PARAM_KEY, L"OldMidiMapper", old);
@@ -488,7 +607,7 @@ static int Install5(void)
         if (n == 0) Log(L"no sound controller for AUDIONT found now (it is used when one appears)");
     }
     if (g_Pnp) return reboot ? 3010 : 0;
-    MakeGroup();
+    Extras();
     if (reboot) {
         wsprintfW(msg, L"AUDIONT has been installed.\r\n\r\n%s\r\nRestart Windows now?", g_Log);
         if (g_Reboot || Msg(msg, MB_YESNO | MB_ICONINFORMATION) == IDYES) Restart();
@@ -510,6 +629,7 @@ static int Uninstall5(void)
     if (!g_Pnp && !g_Silent && Msg(L"Remove the AUDIONT sound driver?", MB_YESNO | MB_ICONQUESTION) != IDYES) return 1;
     Say(L"removing the WinMM driver registration ...");
     UnregisterDrivers();
+    SetDesc(FALSE);
     Say(L"removing the driver from the sound controllers (this can take a minute) ...");
     if (P5Wow64()) {
         Args(a);
@@ -525,6 +645,8 @@ static int Uninstall5(void)
     DeleteOne(g_SysDir, L"audiont.dll");
     DeleteOne(g_SysDir, L"audmix.exe");
     DeleteOne(g_SysDir, L"audtest.exe");
+    DeleteOne(g_SysDir, L"audbank.exe");
+    DeleteOne(g_SysDir, L"audiont.cpl");
     DeleteOne(g_SysDir, L"audsetup.exe");
     if (g_Pnp) return 0;
     Progman(L"[DeleteGroup(AUDIONT)]");
@@ -546,6 +668,13 @@ int main(void)
         else if (!u_wcsicmp(argv[i], L"/nomapper")) g_NoMapper = TRUE;
         else if (!u_wcsicmp(argv[i], L"/mapper")) g_Mapper = TRUE;
         else if (!u_wcsicmp(argv[i], L"/pnp")) { g_Pnp = TRUE; g_Silent = TRUE; }
+        else if (!u_wcsicmp(argv[i], L"/icons")) g_Group = g_Cpl = 1;
+        else if (!u_wcsicmp(argv[i], L"/stock") || !u_wcsicmp(argv[i], L"/noicons")) g_Group = g_Cpl = 0;
+        else if (!u_wcsicmp(argv[i], L"/group")) g_Group = 1;
+        else if (!u_wcsicmp(argv[i], L"/nogroup")) g_Group = 0;
+        else if (!u_wcsicmp(argv[i], L"/cpl")) g_Cpl = 1;
+        else if (!u_wcsicmp(argv[i], L"/nocpl")) g_Cpl = 0;
+        else ParseOpt(argv[i]);
     }
     GetModuleFileNameW(0, g_SrcDir, MAX_PATH);
     p = g_SrcDir + u_wcslen(g_SrcDir);
@@ -553,7 +682,7 @@ int main(void)
     *p = 0;
     GetSystemDirectoryW(g_SysDir, MAX_PATH);
     u_wcscpy(g_DrvDir, g_SysDir); u_wcscat(g_DrvDir, L"\\drivers");
-    u_printf("AUDIONT Setup 1.2 - %s\r\n", un ? "removing AUDIONT" : "installing AUDIONT");
+    u_printf("AUDIONT Setup 1.3 - %s\r\n", un ? "removing AUDIONT" : "installing AUDIONT");
     if ((GetVersion() & 0x80000000) == 0 && (GetVersion() & 0xFF) >= 5) {
         int r = un ? Uninstall5() : Install5();
         SaveLog();

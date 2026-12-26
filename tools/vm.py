@@ -18,7 +18,7 @@ BASE = os.path.join(IMG_DIR, 'base.raw')
 WORK = os.path.join(IMG_DIR, 'work.raw')
 OUT = os.environ.get('AUDIONT_OUT') or os.path.join(ROOT, 'vmout')
 OFF = '@@32256'
-WIN = 'WINNT31'
+WIN = os.environ.get('AUDIONT_WIN', 'WINNT31')     # the guest's Windows directory
 
 def sh(*a, **kw):
     return subprocess.run(a, check=kw.pop('check', True), **kw)
@@ -27,11 +27,15 @@ def mcopy(img, src, dst):
     sh('mcopy', '-o', '-i', img + OFF, src, '::' + dst)
 
 def mmd(img, d):
-    sh('mmd', '-i', img + OFF, '::' + d, check=False, stderr=subprocess.DEVNULL)
+    # -D s: an existing directory is skipped (mtools asks otherwise)
+    sh('mmd', '-D', 's', '-i', img + OFF, '::' + d, check=False, stderr=subprocess.DEVNULL,
+       stdin=subprocess.DEVNULL)
 
 def mget(img, src, dst):
-    return subprocess.run(['mcopy', '-o', '-i', img + OFF, '::' + src, dst],
-                          stderr=subprocess.DEVNULL).returncode == 0
+    # -n: no question when the Unix file exists (mtools asks on the terminal otherwise)
+    if os.path.exists(dst): os.remove(dst)
+    return subprocess.run(['mcopy', '-n', '-o', '-i', img + OFF, '::' + src, dst],
+                          stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL).returncode == 0
 
 AUDIO = {
     'ac97': ['-device', 'AC97,audiodev=snd0'],
@@ -42,6 +46,12 @@ AUDIO = {
     # HD Audio with the DSP enabled (class 04 03 80, Intel Comet Lake .. with digital microphones)
     'hda-dsp': ['-device', 'ich9-intel-hda,progif=0x80', '-device', 'hda-duplex,audiodev=snd0'],
     'none': [],
+    # ISA / PCI cards of the default (legacy) build; QEMU's GUS sits at 240h, DMA 3, IRQ 7
+    'gus': ['-device', 'gus,audiodev=snd0,iobase=0x240,dma=3,irq=7'],
+    'pcspk': ['-machine', 'pcspk-audiodev=snd0'],
+    'es1370': ['-device', 'ES1370,audiodev=snd0'],
+    # an AdLib (OPL2) next to the GUS: the OPL FM synthesizer at 388h
+    'gus-adlib': ['-device', 'gus,audiodev=snd0,iobase=0x240,dma=3,irq=7', '-device', 'adlib,audiodev=snd0'],
     # HD Audio BAR placed above 4 GB by the firmware (64-bit BAR + a 4 GB BAR that does not
     # fit the 32-bit hole); needs AUDIONT_CPU with long mode for SeaBIOS to use the 64-bit window
     'hda64': ['-device', 'intel-hda,bar64=on', '-device', 'hda-duplex,audiodev=snd0',
@@ -57,12 +67,16 @@ class VM:
             if os.path.exists(p): os.remove(p)
         qemu = os.environ.get('QEMU', 'qemu-system-i386')
         bios = ['-L', os.environ['QEMU_BIOS']] if os.environ.get('QEMU_BIOS') else []
-        args = [qemu] + bios + ['-M', 'pc', '-cpu', os.environ.get('AUDIONT_CPU', 'pentium'), '-m', os.environ.get('AUDIONT_MEM', '64'),
-                '-drive', 'file=%s,format=raw,if=ide' % img,
+        args = [qemu] + bios + ['-M', 'pc', '-cpu', os.environ.get('AUDIONT_CPU', 'pentium'), '-m', os.environ.get('AUDIONT_MEM', '64')] + \
+               (['-drive', 'file=%s,format=raw,if=none,id=hd0' % img, '-device',
+                 'ide-hd,drive=hd0,bus=ide.0,unit=0,cyls=%s,heads=%s,secs=%s,bios-chs-trans=none' %
+                 tuple(os.environ['AUDIONT_CHS'].split(','))]       # e.g. 1015,16,63 (disks made in 86Box)
+                if os.environ.get('AUDIONT_CHS') else ['-drive', 'file=%s,format=raw,if=ide' % img]) + [
                 '-audiodev', ('wav,id=snd0,path=%s,out.frequency=48000' % os.path.join(OUT, 'out.wav'))
                              if backend == 'wav' else 'none,id=snd0',
-                '-display', 'none'] + os.environ.get('AUDIONT_VGA', '-vga std').split() + (['-no-reboot'] if noreboot else []) + [
+                '-display', 'none', '-nic', 'none'] + os.environ.get('AUDIONT_VGA', '-vga std').split() + (['-no-reboot'] if noreboot else []) + [
                 '-monitor', 'unix:%s,server,nowait' % self.mon,
+                '-monitor', 'unix:%s,server,nowait' % os.path.join(OUT, 'mon2.sock'),   # for inspection
                 '-debugcon', 'file:%s' % os.path.join(OUT, 'debugcon.log'),
                 '-serial', 'file:%s' % os.path.join(OUT, 'serial.log'),
                 '-rtc', 'base=' + os.environ.get('AUDIONT_RTC', 'localtime')] + AUDIO[audio] + (extra or [])

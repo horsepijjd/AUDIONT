@@ -10,3 +10,4 @@ test/trec
 test/tsynth
 dist/
 __pycache__/
+output/

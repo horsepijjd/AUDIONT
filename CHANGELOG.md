@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.3
+
+The default driver now drives the sound devices of 86Box that Windows NT 3.1 has no driver for: the PC speaker, LPT DACs, the Gravis UltraSound, MPU-401 ports and OPL FM chips. The AC'97 / HD Audio / Intel Smart Sound / USB Audio driver of 1.2 is built with `make MODERN=1` and released as its own package (AUDIONT-1.3-MODERN.zip, which also has the devices above, the DSP firmware and the Windows 2000 / XP drivers); the Windows 2000 / XP driver is unchanged.
+
+- PC speaker: wave out by pulse-width modulation through PIT counter 2, 18 kHz (PitRate), with the FM synthesizer for MIDI.
+- LPT DACs: Covox Speech Thing and compatibles, the stereo LPT DAC, the FTL Sound Adapter and the SoundJr (LptDac), the Disney Sound Source (detected).
+- The PC speaker and the LPT DACs are clocked by PIT counter 0 at the sample rate: the driver hooks IRQ 0 and passes the HAL exactly its own clock ticks, so the system time keeps its rate; a clock rate change by timeBeginPeriod (NT 3.5 and later) is followed.
+- Gravis UltraSound (GF1: classic, MAX, ACE and compatibles): 16-bit stereo wave out; the port is probed, the DMA channel found by a test transfer.
+- GUS wavetable synthesizer for MIDI with a General MIDI patch bank (FreePats; one for 1 MB, one for 256 / 512 KB cards). Banks are files the driver reads when MIDI is opened, so a new one is used without a restart.
+- AUDBANK.EXE makes the banks on Windows NT itself: GUS banks from SoundFont 2 (.SF2), DLS (.DLS) and Gravis .PAT patch sets (Timidity .CFG, ULTRASND.INI), resized for the GUS memory given with /size (default: the installed GUS's, which the driver now reports), and FM banks (the same bytes as tools/mkfmbank.py).
+- Yamaha OPL2 / OPL3 FM chips (AdLib, Sound Blaster, ... at 388h: Opl, OplPort): a MIDI out device that plays General MIDI on the chip, 18 channels and 4-operator instruments on OPL3, with an FM bank (OplBank, default FW\OPLBANK.BIN made from DMXOPL3, MIT). FM bank records carry the OPL registers of instruments made from OPL patches (.SBI .IBK .OP2 .WOPL), which play unchanged; the others are converted.
+- Software wavetable synthesizer (SynthType = 1): plays the instruments of a GUS patch bank (WaveBank, default FW\GUSBANK.BIN) on the cards without MIDI hardware, instead of the FM synthesizer; instruments are read into WaveMemoryKB of memory as programs and drum notes need them.
+- MIDI out ports: the GUS MIDI connector and MPU-401 (UART mode, 330h: the standalone MPU-401, the Sound Blaster 16 / AWE's). Cards that play MIDI themselves get no FM synthesizer (Synth = 2 adds it).
+- FM synthesizer: instrument banks (FW\FMBANK.BIN, registry FmBank) replace the built-in instruments program by program, read when MIDI is opened; instruments with 4 operators (the four OPL3 algorithms and double voices, FmFourOp). tools/mkfmbank.py makes banks from text (tools/fmbank.txt is the built-in set) and from OPL2 / OPL3 banks (.OP2, .WOPL, .IBK, .SBI).
+- Settings window with every registry value of the driver except the debug ones (each with what it does and its default): Control Panel applet AUDIONT (audiont.cpl), the AUDIONT Mixer's Settings button, `audmix /settings`, Control Panel -> Drivers -> Setup. Bank files are chosen there or made (Create runs AUDBANK).
+- Setup: options for the ISA and LPT cards (/lptdac=, /lptport=, /speaker=, /gus=, /gusport=, /gusdma=, /mpu=, /mpuport=, /synth=, /pitrate=); it installs AUDBANK.EXE. The Program Manager group and the Control Panel icon are optional extras: setup asks (`/icons`, `/group`, `/cpl` add them, `/stock` and `/s` leave them out), because everything is in the standard place: Control Panel -> Drivers -> AUDIONT sound driver -> Setup (the driver now has a description there, drivers.desc), whose settings window has Mixer and Uninstall buttons.
+- audtest info and dump show every card, with the ISA port and DMA channel; the AUDIONT Mixer's Info shows them for the ISA and LPT cards (and the GUS memory); `audtest regget KEY NAME` prints a registry value.
+- PC speaker / LPT DAC clock: the HAL's replayed clock interrupt (NT 3.1's HAL sends a clock tick it deferred again with INT 30h, after it unmasked IRQ 0) is recognised and goes to the HAL instead of being taken for a sample tick.
+
 ## v1.2
 
 Changelog:

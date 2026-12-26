@@ -4,22 +4,38 @@
 
 **Sound for Windows NT 3.1 / 3.50 / 3.51 / 4.0, 2000 and XP (x86, x64)**
 
-![Version](https://img.shields.io/badge/version-1.2-blue)
+![Version](https://img.shields.io/badge/version-1.3-blue)
 ![Windows NT](https://img.shields.io/badge/Windows%20NT-3.1%20%7C%203.5%20%7C%203.51%20%7C%204.0-informational)
 ![Windows](https://img.shields.io/badge/Windows-2000%20%7C%20XP%20%7C%20XP%20x64-informational)
-![Audio](https://img.shields.io/badge/audio-AC%2797%20%7C%20HD%20Audio%20%7C%20Intel%20SST%20%7C%20USB%20Audio-success)
+![Audio](https://img.shields.io/badge/audio-PC%20speaker%20%7C%20LPT%20DAC%20%7C%20Gravis%20UltraSound%20%7C%20MPU--401-success)
 ![License](https://img.shields.io/badge/license-GPL--3.0-green)
 
 </div>
 
-A generic sound driver for AC'97, Intel High Definition Audio, Intel Smart
-Sound (audio DSP) and **USB Audio (UAC 1.0 / 2.0)**. It runs on Windows NT
-3.1 to 4.0, which have no driver for any of today's sound hardware, and on
-**Windows 2000 / XP (x86, x64)**. USB audio devices are driven through the
+A sound driver for Windows NT 3.1 - 4.0 for the sound devices that Windows NT 3.1
+has no driver for, as 86Box emulates them: the **PC speaker**, **LPT
+DACs** (Covox Speech Thing, stereo LPT DAC, Disney Sound Source, FTL Sound
+Adapter, SoundJr), the **Gravis UltraSound** (with a wavetable MIDI synthesizer
+and its MIDI port), **MPU-401** MIDI ports and **OPL2 / OPL3** FM chips. See [ISA and LPT sound cards](#isa-and-lpt-sound-cards-default-build).
+
+The driver for AC'97, Intel High Definition Audio, Intel Smart Sound (audio DSP)
+and **USB Audio (UAC 1.0 / 2.0)** that AUDIONT 1.2 was is still built, as a
+compile option (`make MODERN=1`), and released as a package of its own
+(`AUDIONT-1.3-MODERN.zip`, which also has the cards above); everything below the
+"ISA and LPT sound cards" section describes it. The Windows 2000 / XP driver is always
+that one. USB audio devices are driven through the
 [USBNT](https://github.com/ages2001/USBNT) USB stack.
+
+Every setting of the driver is in a settings window (Control Panel -> Drivers ->
+AUDIONT sound driver -> Setup, as for any sound driver; also the AUDIONT Mixer's
+Settings button and, when setup adds it, Control Panel -> AUDIONT), and the
+synthesizers' instrument banks are made on Windows NT itself (`AUDBANK.EXE`, or
+Create in the settings): GUS banks from SoundFonts, DLS collections and Gravis
+patches, sized for the card's memory; FM banks from OPL banks.
 
 ## Contents
 
+- [ISA and LPT sound cards (default build)](#isa-and-lpt-sound-cards-default-build)
 - [Overview](#overview)
 - [Highlights](#highlights)
 - [Supported systems](#supported-systems)
@@ -35,6 +51,132 @@ Sound (audio DSP) and **USB Audio (UAC 1.0 / 2.0)**. It runs on Windows NT
 - [Registry](#registry)
 - [Changelog](#changelog)
 - [License](#license)
+
+## ISA and LPT sound cards (default build)
+
+Windows NT 3.1 has drivers for the Sound Blaster 1.x / 2.0 / Pro, the Pro Audio
+Spectrum 16, the Windows Sound System and AdLib FM, nothing else. The default
+`audiont.sys` adds the devices 86Box emulates that it cannot use:
+
+| Device | Wave out | MIDI | Found |
+|---|---|---|---|
+| PC speaker | 18 kHz pulse-width modulation (PIT counter 2), about 6 bits | FM synthesizer | always (`PcSpeaker` = 0 removes it) |
+| Covox Speech Thing / LPT DAC, FTL Sound Adapter, SoundJr | 8-bit mono on the parallel port, 18 kHz | FM synthesizer | FTL: detected; others: `LptDac` |
+| Stereo LPT DAC (86Box) | 8-bit stereo (strobe selects the channel) | FM synthesizer | `LptDac` = 2 |
+| Disney Sound Source | 8-bit, 7 kHz FIFO | FM synthesizer | detected (status bit 6) |
+| Gravis UltraSound (classic, MAX, ACE and compatibles) | 16-bit stereo, 25.7 kHz (GF1 voices playing a ring in GUS memory, ISA DMA uploads) | **GUS wavetable** synthesizer and the **GUS MIDI port** | probed at 220h - 260h, DMA found by a test transfer |
+| MPU-401 (UART mode): 86Box's standalone MPU-401, the MPU-401 of a Sound Blaster 16 / AWE and other cards | - | **external instrument** (MT-32, Sound Canvas, 86Box's MIDI out) | probed at 330h (`MpuPort`) |
+| Yamaha OPL2 / OPL3 FM chip: AdLib, Sound Blaster (all), Pro Audio Spectrum, AdLib Gold and the other cards with the AdLib ports | - | **the chip's FM synthesizer**, 9 / 18 channels, 4-operator instruments on OPL3, with an FM bank (`FW\OPLBANK.BIN`: DMXOPL3) | probed at 388h (`OplPort`) |
+
+**MIDI.** Cards that play MIDI themselves get no software synthesizer: the GUS's
+MIDI device is its wavetable synthesizer, the OPL chip's its FM synthesizer, the GUS
+MIDI connector and every MPU-401 are MIDI out ports. The PC speaker and the LPT DACs
+have the software synthesizer: the built-in FM synthesizer, or (`SynthType` = 1) a
+**wavetable synthesizer that plays a GUS patch bank in software** (`WaveBank`,
+default `FW\GUSBANK.BIN`; instruments are read into `WaveMemoryKB` of memory as
+they are needed). `Synth` = 2 puts the software synthesizer on the GUS too;
+`Synth` = 0 turns it off.
+
+**OPL FM chip.** A MIDI out device (*Yamaha OPL3 FM Synth*) plays General MIDI on
+the chip with an FM bank: instruments made from OPL patches (`.SBI`, `.IBK`, DMX
+`.OP2`, `.WOPL`) keep their registers (the FM bank records carry them), the
+others are converted from AUDIONT's operators. `FW\OPLBANK.BIN` (registry
+`OplBank`) is DMXOPL3 by Shannon Freeman (MIT, `fw/LIC-DMXOPL.TXT`, made by
+`tools/getopl.sh`). Windows NT's own AdLib / Sound Blaster FM driver uses the same
+chip: set `Opl` = 0 when it is installed.
+
+**GUS instruments.** The wavetable synthesizer loads its instruments from a patch
+bank file into GUS memory as they are played: `FW\GUSBANK.BIN` (for a GUS with 1
+MB) and `FW\GUSBANKS.BIN` (256 / 512 KB), made from
+[FreePats](https://freepats.zenvoid.org/) (GPL, `fw/LIC-PATS.TXT`). `AUDBANK.EXE`
+(`user/audbank.c`, a console program for NT 3.1 and later) makes another one from a
+**SoundFont 2** (`.SF2`: bank 0 programs, bank 128 drum kit), a **DLS** collection
+(`.DLS`, level 1 / 2) or a set of Gravis `.PAT` patches with a Timidity `.CFG` or an
+`ULTRASND.INI` style list:
+
+```
+AUDBANK GUS C:\WINNT\SYSTEM32\DRIVERS\AUDIONT\FW\MYBANK.BIN GM.SF2 [/size=512]
+```
+
+`/size` is the GUS memory the bank is made for, in KB; without it the bank maker
+asks the driver for the installed GUS's memory (1024 KB when there is none). The
+samples are resampled (windowed sinc), shortened and reduced to a few key splits so
+that an instrument takes about (size - 32) / 24 KB (a drum note half that; looped
+samples are not cut but keep at least 8 kHz, and no instrument takes more than a
+quarter of the card) and a song's instruments fit the card together; `/kb`,
+`/samples` and `/rate` set the
+per-instrument budget, the key splits and the highest sample rate themselves. The
+settings window does the same (GUS patch bank -> Create, with a GUS KB field) and
+sets the registry value `GusBank` to the new file. The driver reads the bank again
+once every program has closed the MIDI device, so nothing is restarted.
+`tools/mkgusbank.py` is the same conversion for `.PAT` sets on the build machine
+(the default banks, `tools/getpats.sh`).
+
+**FM instruments.** The FM synthesizer's built-in instruments (`drv/gmpatch.h`,
+`tools/fmbank.txt` in text form, `TOOLS\FMBANK.TXT` in the packages) can be
+replaced, program by program, by an instrument bank `FW\FMBANK.BIN` (registry
+`FmBank`), read when a program opens the MIDI device. Its instruments have 2 or **4
+operators** (the four OPL3 algorithms, and two-pair "double voice" instruments);
+`FmFourOp` = 0 plays only the first pair. `AUDBANK FM` (or FM instrument bank ->
+Create) makes a bank from a text file, from OPL2 / OPL3 banks (DMX `.OP2`, `.WOPL`
+with 2 and 4 operators, `.IBK`, `.SBI`) or from AUDIONT banks; `tools/mkfmbank.py`
+gives the same bytes on the build machine:
+
+```
+AUDBANK FM FMBANK.BIN TOOLS\FMBANK.TXT MINE.TXT       built-in set, then my changes
+AUDBANK FM FMBANK.BIN GENMIDI.OP2                     an OPL bank
+AUDBANK FM OUT.TXT FMBANK.BIN /text                   back to text
+AUDBANK INFO FMBANK.BIN                               what a bank holds
+```
+**How the PC speaker and the LPT DACs are clocked.** They have no clock of their
+own: as in the DOS drivers (ZSNES-N's `dos/sndpit.asm`), PIT counter 0 runs at the
+sample rate and its interrupt plays one sample per tick. IRQ 0 is the HAL's clock,
+so `drv/pit.c` hooks its IDT entry and passes the HAL exactly its own number of
+ticks (from `KeTimeIncrement`): system time and timers keep their rate (`audtest
+dump` compares them; a 15 s test in QEMU gave "14865 ms system time, 14865 ms of
+PIT ticks"), and a clock rate change through `timeBeginPeriod` on NT 3.5 and later
+is followed. This needs a single processor
+and the standard (8259) HAL; `PitRate` sets the rate (default 18000 Hz). While a
+PIT device plays, `KeQueryPerformanceCounter` is only accurate to a clock tick, and
+`audiont.sys` cannot be unloaded until the next start.
+
+Registry (`Services\audiont\Parameters`, DWORD; the settings window shows every value of the driver but the debug ones; setup sets these with options):
+
+| Value | Setup option | Meaning |
+|---|---|---|
+| `PcSpeaker` | `/speaker=on\|off` | 1 = PC speaker device (default) |
+| `LptDac` | `/lptdac=none\|covox\|stereo\|disney\|soundjr\|ftl\|auto` | 0 none, 1 Covox, 2 stereo, 3 Disney, 4 SoundJr, 5 FTL; not set = detect a Disney Sound Source or FTL |
+| `LptPort` | `/lptport=378` | parallel port (default: LPT1 of the BIOS) |
+| `Gus`, `GusPort`, `GusDma` | `/gus=`, `/gusport=`, `/gusdma=` | Gravis UltraSound probe, port and DMA channel |
+| `GusVoices` | - | active GF1 voices, 14 - 32 (default 24: 25.7 kHz, 22 wavetable voices; 14 = 44.1 kHz, FM synthesizer) |
+| `GusMidiPort` | - | 0 = no MIDI out device for the GUS MIDI connector |
+| `GusBank` | - | patch bank file (below `drivers\audiont`, or a full NT path) |
+| `Mpu401`, `MpuPort` | `/mpu=`, `/mpuport=330` | MPU-401 probe and port |
+| `Synth` | `/synth=0\|1\|2` | 0 no FM synthesizer, 1 on cards without MIDI hardware (default), 2 also on the GUS |
+| `FmBank`, `FmFourOp` | - | FM instrument bank file; 0 = 2 operators only |
+| `SynthType` | - | software synthesizer: 0 FM (default), 1 wavetable with a GUS patch bank |
+| `WaveBank`, `WaveMemoryKB` | - | its patch bank file (default `fw\GUSBANK.BIN`); KB of memory for its instruments (default 4096) |
+| `Opl`, `OplPort`, `OplBank` | - | OPL FM chip: 0 = no, 1 = probe (default), 2 / 3 = probe and take it for an OPL2 / OPL3; port (388h); its FM bank (`fw\OPLBANK.BIN`) |
+| `PitRate` | `/pitrate=18000` | PC speaker / LPT DAC sample rate (5000 - 44100) |
+
+The cards appear in this order: GUS, GUS MIDI port, LPT DAC, MPU-401, OPL FM, PC speaker.
+None of them records. Other cards of 86Box that NT 3.1 cannot drive (Ensoniq
+Soundscape, Aztech, ESS, OPTi, Crystal, Yamaha OPL3-SA, PCI cards ...) are not in
+AUDIONT; drivers that exist for some of them (mostly for NT 3.5 / 3.51 / 4.0) are
+listed, with their sources, in `output/drivers/README.md` (not in git).
+
+**Build options.** `make` builds this driver; `make MODERN=1` builds
+`build/modern/audiont.sys`, which also has the AC'97 / HD Audio / Smart Sound / USB
+Audio back-ends of AUDIONT 1.2 (and the tools, whose settings window then lists
+their values too). The Windows 2000 / XP driver (`tools/wdmbuild.sh`) always has
+those and none of the ISA / LPT cards. `tools/mkdist.sh` makes one zip per driver:
+`AUDIONT-1.3.zip` (the ISA and LPT cards, the banks) and `AUDIONT-1.3-MODERN.zip` (the modern
+driver with the DSP firmware and the Windows 2000 / XP drivers).
+
+**Tested** in 86Box 6.0 (Pentium 200, Windows NT 3.1): Gravis UltraSound (wave out
+and wavetable MIDI), Covox LPT DAC, PC speaker, FM synthesizer, by recording what
+86Box played; in QEMU (Windows NT 3.1): GUS wave out and wavetable, PC speaker and
+LPT DAC timing and the clock check.
 
 ## Overview
 
@@ -97,12 +239,18 @@ USB audio needs USBNT 1.1 or later.
 
 ## Installation
 
-1. Copy the `AUDIONT` folder of a release to the machine.
+1. Copy the folder of a release to the machine: `AUDIONT` (ISA and LPT cards) or
+   `AUDIONT-MODERN` (also AC'97 / HD Audio / Smart Sound / USB, and 2000 / XP).
 2. Run `SETUP.EXE` as an administrator. Everything is automatic: the files
    are copied, the kernel service and the multimedia driver entries are
    created, the MIDI Mapper is routed to the built-in synthesizer, the DSP
-   firmware goes to `%SystemRoot%\System32\drivers\audiont\fw` and an
-   *AUDIONT* program group is created.
+   firmware goes to `%SystemRoot%\System32\drivers\audiont\fw`. Setup asks
+   whether to add the extras, an *AUDIONT* program group and an *AUDIONT* icon in
+   Control Panel; they are optional (No keeps Windows looking stock), because
+   everything is also in the standard place of a sound driver: Control Panel ->
+   *Drivers* -> *AUDIONT sound driver* -> *Setup* (NT 4.0: *Multimedia* ->
+   *Devices* -> *Properties* -> *Settings*) opens the settings, whose *Mixer* and
+   *Uninstall* buttons do what the program group's icons do.
 3. NT 3.x / 4.0: answer *Yes* to restart. Windows 2000 / XP need no restart.
 
 Command line options:
@@ -114,6 +262,8 @@ Command line options:
 | `SETUP /s /r` | Silent install and restart |
 | `SETUP /mmdrv` | Use Windows' `mmdrv.dll` instead of `audiont.dll` |
 | `SETUP /nomapper` | Leave the MIDI Mapper setting alone |
+| `SETUP /icons` | Add the extras without asking: the AUDIONT program group and the Control Panel icon (`/group`, `/cpl`: one of them) |
+| `SETUP /stock` | No extras, without asking (the default of `/s`) |
 
 Files:
 
@@ -121,11 +271,14 @@ Files:
 |---|---|
 | `AUDIONT.SYS` | Kernel driver (`%SystemRoot%\system32\drivers`) |
 | `AUDIONT.DLL` | User mode multimedia driver (wave / midi / aux / mixer) |
-| `AUDMIX.EXE` | Mixer (every NT version, NT 3.1 included) |
+| `AUDMIX.EXE` | Mixer (every NT version, NT 3.1 included); `audmix /settings`: the settings |
+| `AUDIONT.CPL` | Control Panel applet *AUDIONT*: the driver's settings (optional, `SETUP /icons`) |
+| `AUDBANK.EXE` | Bank maker: GUS banks (.SF2, .DLS, .PAT), FM banks (.TXT, .OP2, .WOPL, .IBK, .SBI) |
 | `AUDTEST.EXE` | Console diagnostics and test tool: `audtest info`, `audtest seq`, ... |
 | `SETUP.EXE` | Install / uninstall (copied to system32 as `AUDSETUP.EXE`) |
-| `FW\` | Intel audio DSP firmware with its licenses |
-| `2KXP\` | Windows 2000 / XP drivers and the x64 programs |
+| `FW\` | GUS patch banks; in the modern package the Intel audio DSP firmware too; their licenses |
+| `TOOLS\` | `FMBANK.TXT`: the built-in FM instruments as a text bank |
+| `2KXP\` | (modern package) Windows 2000 / XP drivers and the x64 programs |
 
 **Troubleshooting.** `AUDMIX.EXE` -> *Report* writes a codec dump and the
 driver log to `%SystemRoot%\AUDIONT.TXT`; attach this file to bug reports.
@@ -187,6 +340,8 @@ in the wav with an FFT, on XP x64 from a 32 bit and a 64 bit program).
 | `drv/sdw.c`, `drv/sdw_*.c` | SoundWire masters and codecs / amplifiers |
 | `user/audrv.c` | `audiont.dll`: WinMM user mode driver (wod / wid / mod / aux / mxd), multi-client |
 | `user/audmix.c` | `audmix.exe`: mixer for every NT version |
+| `user/audset.c`, `user/audcpl.c` | the settings window (mixer, `audmix /settings`) and the Control Panel applet `audiont.cpl` |
+| `user/audbank.c` | `audbank.exe`: GUS banks from SF2 / DLS / PAT, FM banks from OPL banks |
 | `user/setup.c` | `setup.exe`: automatic install / uninstall |
 | `user/pnp5.c` | Windows 2000 / XP installation (SetupAPI, INF, UpdateDriverForPlugAndPlayDevices) |
 | `user/attest.c` | `audtest.exe`: diagnostics and test tool |
@@ -364,7 +519,7 @@ Technology). The audio path is one of two kinds:
   Microphone", "Headset Microphone", "I2S Microphone"); `audmix` and the
   WinMM mixer API (2000 / XP) use these names, `audtest lines` prints them.
 
-Registry (`Services\audiont\Parameters`, DWORD):
+Registry (`Services\audiont\Parameters`, DWORD; all of them but the debug values are in the settings window):
 
 | Value | Default | Meaning |
 |---|---|---|

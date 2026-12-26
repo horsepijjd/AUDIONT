@@ -1,0 +1,386 @@
+# AUDIONT FM instrument bank (tools/mkfmbank.py)
+name builtin
+prog 0 alg=fm fb=1
+  op w=0 m=2 dt=0 lv=48 a=0 d=82 s=18 r=70 ks=3 vs=70
+  op w=0 m=2 dt=0 lv=118 a=0 d=112 s=0 r=72 ks=3 vs=100
+prog 1 alg=fm fb=2
+  op w=0 m=2 dt=0 lv=62 a=0 d=80 s=22 r=70 ks=3 vs=70
+  op w=0 m=2 dt=0 lv=118 a=0 d=110 s=0 r=72 ks=3 vs=100
+prog 2 alg=fm fb=2
+  op w=0 m=2 dt=0 lv=56 a=0 d=84 s=24 r=70 ks=3 vs=70
+  op w=0 m=2 dt=0 lv=115 a=0 d=108 s=0 r=72 ks=3 vs=100
+prog 3 alg=fm fb=1 layer=14
+  op w=0 m=2 dt=0 lv=50 a=0 d=82 s=18 r=70 ks=3 vs=70
+  op w=0 m=2 dt=0 lv=112 a=0 d=108 s=0 r=72 ks=3 vs=100
+prog 4 alg=fm fb=0 trem=18
+  op w=0 m=2 dt=0 lv=36 a=0 d=72 s=10 r=70 ks=2 vs=80
+  op w=0 m=2 dt=0 lv=118 a=0 d=110 s=0 r=78 ks=2 vs=100
+prog 5 alg=fm fb=0 layer=4
+  op w=0 m=28 dt=0 lv=34 a=0 d=58 s=0 r=60 ks=4 vs=90
+  op w=0 m=2 dt=0 lv=118 a=0 d=108 s=0 r=78 ks=2 vs=100
+prog 6 alg=fm fb=4
+  op w=0 m=2 dt=0 lv=72 a=0 d=90 s=30 r=60 ks=2 vs=40
+  op w=1 m=2 dt=0 lv=108 a=0 d=96 s=0 r=60 ks=2 vs=60
+prog 7 alg=fm fb=2
+  op w=0 m=6 dt=0 lv=56 a=0 d=78 s=20 r=55 ks=2 vs=60
+  op w=3 m=2 dt=0 lv=110 a=0 d=90 s=0 r=58 ks=2 vs=80
+prog 8 alg=fm fb=0
+  op w=0 m=8 dt=0 lv=30 a=0 d=60 s=0 r=60 ks=3 vs=60
+  op w=0 m=2 dt=0 lv=112 a=0 d=96 s=0 r=80 ks=3 vs=90
+prog 9 alg=fm fb=0 tr=12
+  op w=0 m=7 dt=0 lv=26 a=0 d=56 s=0 r=60 ks=3 vs=60
+  op w=0 m=4 dt=0 lv=112 a=0 d=98 s=0 r=82 ks=3 vs=90
+prog 10 alg=fm fb=0
+  op w=0 m=8 dt=0 lv=34 a=0 d=78 s=0 r=62 ks=3 vs=60
+  op w=0 m=2 dt=0 lv=112 a=0 d=98 s=0 r=82 ks=3 vs=90
+prog 11 alg=fm fb=0 trem=40
+  op w=0 m=8 dt=0 lv=14 a=0 d=90 s=0 r=60 ks=2 vs=40
+  op w=0 m=2 dt=0 lv=115 a=0 d=112 s=0 r=90 ks=2 vs=90
+prog 12 alg=fm fb=0
+  op w=0 m=8 dt=0 lv=30 a=0 d=50 s=0 r=40 ks=3 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=80 s=0 r=60 ks=3 vs=90
+prog 13 alg=fm fb=0 tr=12
+  op w=0 m=6 dt=0 lv=40 a=0 d=45 s=0 r=40 ks=3 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=75 s=0 r=55 ks=3 vs=90
+prog 14 alg=fm fb=0
+  op w=0 m=7 dt=0 lv=52 a=0 d=100 s=0 r=90 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=112 a=0 d=117 s=0 r=95 ks=2 vs=90
+prog 15 alg=fm fb=3 layer=8
+  op w=0 m=2 dt=0 lv=55 a=0 d=85 s=0 r=70 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=112 a=0 d=100 s=0 r=75 ks=2 vs=90
+prog 16 alg=add fb=0
+  op w=7 m=4 dt=0 lv=90 a=10 d=0 s=127 r=40 ks=0 vs=0
+  op w=7 m=2 dt=0 lv=96 a=10 d=0 s=127 r=40 ks=0 vs=0
+prog 17 alg=add fb=0
+  op w=0 m=6 dt=0 lv=110 a=0 d=60 s=0 r=40 ks=0 vs=0
+  op w=7 m=2 dt=0 lv=100 a=8 d=0 s=127 r=40 ks=0 vs=0
+prog 18 alg=add fb=2 vib=10
+  op w=7 m=6 dt=0 lv=80 a=8 d=0 s=127 r=40 ks=0 vs=0
+  op w=7 m=2 dt=0 lv=100 a=8 d=0 s=127 r=40 ks=0 vs=0
+prog 19 alg=add fb=0 layer=4
+  op w=7 m=1 dt=0 lv=90 a=50 d=0 s=127 r=75 ks=0 vs=0
+  op w=7 m=2 dt=0 lv=96 a=50 d=0 s=127 r=75 ks=0 vs=0
+prog 20 alg=add fb=0 vib=6
+  op w=4 m=4 dt=0 lv=40 a=40 d=0 s=127 r=50 ks=0 vs=0
+  op w=4 m=2 dt=0 lv=90 a=40 d=0 s=127 r=50 ks=0 vs=0
+prog 21 alg=add fb=0 vib=8 layer=6
+  op w=5 m=4 dt=0 lv=60 a=30 d=0 s=127 r=50 ks=0 vs=0
+  op w=5 m=2 dt=0 lv=96 a=30 d=0 s=127 r=50 ks=0 vs=0
+prog 22 alg=fm fb=1 vib=12
+  op w=0 m=2 dt=0 lv=40 a=30 d=0 s=110 r=50 ks=0 vs=30
+  op w=4 m=2 dt=0 lv=96 a=30 d=0 s=127 r=50 ks=0 vs=30
+prog 23 alg=add fb=0 vib=6 layer=10
+  op w=5 m=4 dt=0 lv=60 a=30 d=0 s=127 r=50 ks=0 vs=0
+  op w=5 m=2 dt=0 lv=96 a=30 d=0 s=127 r=50 ks=0 vs=0
+prog 24 alg=fm fb=0
+  op w=0 m=2 dt=0 lv=45 a=0 d=60 s=0 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=100 s=0 r=70 ks=2 vs=100
+prog 25 alg=fm fb=1
+  op w=0 m=6 dt=0 lv=40 a=0 d=70 s=0 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=116 a=0 d=102 s=0 r=70 ks=2 vs=100
+prog 26 alg=fm fb=0
+  op w=0 m=2 dt=0 lv=30 a=0 d=75 s=10 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=104 s=0 r=70 ks=2 vs=100
+prog 27 alg=fm fb=1
+  op w=0 m=2 dt=0 lv=40 a=0 d=80 s=10 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=116 a=0 d=106 s=0 r=70 ks=2 vs=100
+prog 28 alg=fm fb=1
+  op w=0 m=2 dt=0 lv=50 a=0 d=40 s=0 r=40 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=70 s=0 r=50 ks=2 vs=100
+prog 29 alg=fm fb=4 vib=8
+  op w=0 m=2 dt=0 lv=70 a=0 d=90 s=80 r=60 ks=1 vs=40
+  op w=4 m=2 dt=0 lv=100 a=0 d=100 s=90 r=60 ks=1 vs=60
+prog 30 alg=fm fb=5 vib=8
+  op w=0 m=2 dt=0 lv=80 a=0 d=95 s=90 r=60 ks=1 vs=40
+  op w=5 m=2 dt=0 lv=100 a=0 d=100 s=100 r=60 ks=1 vs=60
+prog 31 alg=fm fb=0
+  op w=0 m=8 dt=0 lv=20 a=0 d=60 s=0 r=60 ks=2 vs=60
+  op w=0 m=4 dt=0 lv=112 a=0 d=100 s=0 r=70 ks=2 vs=90
+prog 32 alg=fm fb=0
+  op w=0 m=2 dt=0 lv=40 a=0 d=60 s=0 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=120 a=0 d=98 s=0 r=60 ks=2 vs=90
+prog 33 alg=fm fb=1
+  op w=0 m=2 dt=0 lv=50 a=0 d=70 s=10 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=120 a=0 d=104 s=0 r=60 ks=2 vs=90
+prog 34 alg=fm fb=2
+  op w=0 m=2 dt=0 lv=65 a=0 d=50 s=10 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=120 a=0 d=100 s=0 r=60 ks=2 vs=90
+prog 35 alg=fm fb=0 vib=6
+  op w=0 m=2 dt=0 lv=30 a=10 d=80 s=40 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=120 a=10 d=105 s=90 r=65 ks=2 vs=90
+prog 36 alg=fm fb=2
+  op w=0 m=6 dt=0 lv=70 a=0 d=40 s=0 r=50 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=120 a=0 d=92 s=0 r=60 ks=2 vs=90
+prog 37 alg=fm fb=4
+  op w=0 m=6 dt=0 lv=72 a=0 d=40 s=0 r=50 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=120 a=0 d=90 s=0 r=60 ks=2 vs=90
+prog 38 alg=fm fb=4
+  op w=0 m=2 dt=0 lv=50 a=0 d=60 s=20 r=50 ks=1 vs=60
+  op w=5 m=2 dt=0 lv=110 a=0 d=90 s=80 r=55 ks=1 vs=80
+prog 39 alg=fm fb=2
+  op w=0 m=2 dt=0 lv=40 a=0 d=60 s=30 r=50 ks=1 vs=60
+  op w=4 m=2 dt=0 lv=110 a=0 d=90 s=80 r=55 ks=1 vs=80
+prog 40 alg=fm fb=2 vib=15
+  op w=0 m=2 dt=0 lv=55 a=40 d=0 s=100 r=80 ks=1 vs=40
+  op w=0 m=2 dt=0 lv=112 a=55 d=0 s=127 r=80 ks=1 vs=70
+prog 41 alg=fm fb=2 vib=14
+  op w=0 m=2 dt=0 lv=50 a=45 d=0 s=100 r=80 ks=1 vs=40
+  op w=0 m=2 dt=0 lv=112 a=58 d=0 s=127 r=80 ks=1 vs=70
+prog 42 alg=fm fb=2 vib=12
+  op w=0 m=2 dt=0 lv=50 a=50 d=0 s=100 r=80 ks=1 vs=40
+  op w=0 m=2 dt=0 lv=114 a=60 d=0 s=127 r=82 ks=1 vs=70
+prog 43 alg=fm fb=2 vib=10
+  op w=0 m=2 dt=0 lv=45 a=55 d=0 s=100 r=80 ks=1 vs=40
+  op w=0 m=2 dt=0 lv=116 a=62 d=0 s=127 r=82 ks=1 vs=70
+prog 44 alg=fm fb=2 vib=8 trem=90 flags=1
+  op w=0 m=2 dt=0 lv=55 a=40 d=0 s=100 r=80 ks=1 vs=40
+  op w=0 m=2 dt=0 lv=112 a=55 d=0 s=127 r=80 ks=1 vs=70
+prog 45 alg=fm fb=0
+  op w=0 m=2 dt=0 lv=40 a=0 d=50 s=0 r=50 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=75 s=0 r=60 ks=2 vs=90
+prog 46 alg=fm fb=0 layer=6
+  op w=0 m=2 dt=0 lv=35 a=0 d=60 s=0 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=116 a=0 d=103 s=0 r=85 ks=2 vs=90
+prog 47 alg=fm fb=1 noise=10
+  op w=0 m=3 dt=0 lv=40 a=0 d=60 s=0 r=70 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=122 a=0 d=100 s=0 r=85 ks=1 vs=90
+prog 48 alg=fm fb=0 vib=8 layer=10
+  op w=0 m=2 dt=0 lv=40 a=70 d=0 s=100 r=85 ks=1 vs=30
+  op w=5 m=2 dt=0 lv=96 a=70 d=0 s=127 r=85 ks=1 vs=50
+prog 49 alg=fm fb=0 vib=8 layer=12
+  op w=0 m=2 dt=0 lv=40 a=80 d=0 s=100 r=88 ks=1 vs=30
+  op w=5 m=2 dt=0 lv=96 a=80 d=0 s=127 r=88 ks=1 vs=50
+prog 50 alg=fm fb=0 vib=6 layer=15
+  op w=0 m=2 dt=0 lv=30 a=50 d=0 s=100 r=80 ks=1 vs=30
+  op w=5 m=2 dt=0 lv=96 a=50 d=0 s=127 r=80 ks=1 vs=50
+prog 51 alg=fm fb=0 vib=6 layer=15
+  op w=0 m=2 dt=0 lv=30 a=70 d=0 s=100 r=85 ks=1 vs=30
+  op w=5 m=2 dt=0 lv=96 a=70 d=0 s=127 r=85 ks=1 vs=50
+prog 52 alg=fm fb=0 vib=12 layer=8
+  op w=0 m=4 dt=0 lv=22 a=70 d=0 s=100 r=85 ks=0 vs=30
+  op w=6 m=2 dt=0 lv=110 a=70 d=0 s=127 r=85 ks=0 vs=50
+prog 53 alg=fm fb=0 vib=10 layer=6
+  op w=0 m=2 dt=0 lv=15 a=65 d=0 s=100 r=82 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=116 a=65 d=0 s=127 r=82 ks=0 vs=50
+prog 54 alg=fm fb=0 vib=10 layer=8
+  op w=0 m=4 dt=0 lv=20 a=55 d=0 s=100 r=80 ks=0 vs=30
+  op w=6 m=2 dt=0 lv=110 a=55 d=0 s=127 r=80 ks=0 vs=50
+prog 55 alg=fm fb=3 layer=25
+  op w=0 m=3 dt=0 lv=80 a=0 d=60 s=0 r=60 ks=0 vs=40
+  op w=5 m=2 dt=0 lv=110 a=0 d=85 s=0 r=70 ks=0 vs=60
+prog 56 alg=fm fb=2 vib=8
+  op w=0 m=2 dt=0 lv=70 a=35 d=0 s=90 r=60 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=110 a=30 d=0 s=120 r=60 ks=1 vs=80
+prog 57 alg=fm fb=2 vib=6
+  op w=0 m=2 dt=0 lv=60 a=40 d=0 s=85 r=60 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=112 a=35 d=0 s=120 r=62 ks=1 vs=80
+prog 58 alg=fm fb=1 vib=4
+  op w=0 m=2 dt=0 lv=50 a=45 d=0 s=80 r=60 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=116 a=40 d=0 s=120 r=62 ks=1 vs=80
+prog 59 alg=fm fb=1 vib=6
+  op w=0 m=6 dt=0 lv=45 a=30 d=0 s=80 r=55 ks=1 vs=60
+  op w=3 m=2 dt=0 lv=106 a=28 d=0 s=120 r=55 ks=1 vs=80
+prog 60 alg=fm fb=1 vib=5
+  op w=0 m=2 dt=0 lv=40 a=50 d=0 s=80 r=75 ks=1 vs=50
+  op w=0 m=2 dt=0 lv=112 a=48 d=0 s=120 r=75 ks=1 vs=80
+prog 61 alg=fm fb=2 vib=6 layer=12
+  op w=0 m=2 dt=0 lv=65 a=40 d=0 s=85 r=62 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=108 a=35 d=0 s=120 r=62 ks=1 vs=80
+prog 62 alg=fm fb=2 layer=10
+  op w=0 m=2 dt=0 lv=55 a=30 d=0 s=90 r=62 ks=1 vs=50
+  op w=5 m=2 dt=0 lv=100 a=30 d=0 s=120 r=62 ks=1 vs=70
+prog 63 alg=fm fb=2 layer=14
+  op w=0 m=2 dt=0 lv=50 a=55 d=0 s=90 r=70 ks=1 vs=50
+  op w=5 m=2 dt=0 lv=100 a=55 d=0 s=120 r=70 ks=1 vs=70
+prog 64 alg=fm fb=3 vib=10
+  op w=0 m=2 dt=0 lv=60 a=30 d=0 s=100 r=55 ks=1 vs=50
+  op w=0 m=2 dt=0 lv=110 a=30 d=0 s=120 r=55 ks=1 vs=80
+prog 65 alg=fm fb=3 vib=10
+  op w=0 m=2 dt=0 lv=65 a=30 d=0 s=100 r=55 ks=1 vs=50
+  op w=0 m=2 dt=0 lv=110 a=30 d=0 s=120 r=55 ks=1 vs=80
+prog 66 alg=fm fb=3 vib=10
+  op w=0 m=2 dt=0 lv=70 a=32 d=0 s=100 r=55 ks=1 vs=50
+  op w=0 m=2 dt=0 lv=112 a=32 d=0 s=120 r=55 ks=1 vs=80
+prog 67 alg=fm fb=3 vib=8
+  op w=0 m=2 dt=0 lv=72 a=34 d=0 s=100 r=58 ks=1 vs=50
+  op w=0 m=2 dt=0 lv=114 a=34 d=0 s=120 r=58 ks=1 vs=80
+prog 68 alg=fm fb=1 vib=8
+  op w=0 m=4 dt=0 lv=55 a=30 d=0 s=100 r=55 ks=1 vs=40
+  op w=3 m=2 dt=0 lv=104 a=30 d=0 s=120 r=55 ks=1 vs=80
+prog 69 alg=fm fb=1 vib=8
+  op w=0 m=4 dt=0 lv=45 a=32 d=0 s=100 r=58 ks=1 vs=40
+  op w=3 m=2 dt=0 lv=106 a=32 d=0 s=120 r=58 ks=1 vs=80
+prog 70 alg=fm fb=1 vib=6
+  op w=0 m=2 dt=0 lv=50 a=34 d=0 s=100 r=58 ks=1 vs=40
+  op w=1 m=2 dt=0 lv=110 a=34 d=0 s=120 r=58 ks=1 vs=80
+prog 71 alg=fm fb=0 vib=8
+  op w=0 m=4 dt=0 lv=45 a=30 d=0 s=100 r=55 ks=1 vs=40
+  op w=0 m=2 dt=0 lv=112 a=30 d=0 s=120 r=55 ks=1 vs=80
+prog 72 alg=fm fb=0 vib=12 noise=12
+  op w=0 m=2 dt=0 lv=15 a=30 d=0 s=100 r=50 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=112 a=30 d=0 s=127 r=50 ks=0 vs=70
+prog 73 alg=fm fb=0 vib=12 noise=14
+  op w=0 m=2 dt=0 lv=15 a=35 d=0 s=100 r=52 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=114 a=35 d=0 s=127 r=52 ks=0 vs=70
+prog 74 alg=fm fb=0 vib=6 noise=6
+  op w=0 m=2 dt=0 lv=10 a=30 d=0 s=100 r=50 ks=0 vs=30
+  op w=6 m=2 dt=0 lv=112 a=30 d=0 s=127 r=50 ks=0 vs=70
+prog 75 alg=fm fb=0 vib=8 noise=30
+  op w=0 m=2 dt=0 lv=10 a=40 d=0 s=100 r=55 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=112 a=40 d=0 s=127 r=55 ks=0 vs=70
+prog 76 alg=fm fb=0 vib=6 noise=40
+  op w=0 m=2 dt=0 lv=8 a=45 d=0 s=100 r=55 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=112 a=45 d=0 s=127 r=55 ks=0 vs=70
+prog 77 alg=fm fb=0 vib=20 noise=35
+  op w=0 m=2 dt=0 lv=15 a=40 d=0 s=100 r=55 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=112 a=40 d=0 s=127 r=55 ks=0 vs=70
+prog 78 alg=fm fb=0 vib=15 noise=4
+  op w=0 m=2 dt=0 lv=5 a=30 d=0 s=100 r=50 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=112 a=30 d=0 s=127 r=50 ks=0 vs=70
+prog 79 alg=fm fb=0 vib=8 noise=8
+  op w=0 m=2 dt=0 lv=5 a=30 d=0 s=100 r=50 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=114 a=30 d=0 s=127 r=50 ks=0 vs=70
+prog 80 alg=fm fb=0 vib=6
+  op w=0 m=2 dt=0 lv=0 a=5 d=0 s=127 r=40 ks=0 vs=0
+  op w=4 m=2 dt=0 lv=100 a=5 d=0 s=127 r=40 ks=0 vs=60
+prog 81 alg=fm fb=0 vib=6
+  op w=0 m=2 dt=0 lv=0 a=5 d=0 s=127 r=40 ks=0 vs=0
+  op w=5 m=2 dt=0 lv=100 a=5 d=0 s=127 r=40 ks=0 vs=60
+prog 82 alg=fm fb=0 vib=8 noise=20
+  op w=0 m=2 dt=0 lv=10 a=20 d=0 s=127 r=45 ks=0 vs=0
+  op w=6 m=2 dt=0 lv=106 a=20 d=0 s=127 r=45 ks=0 vs=60
+prog 83 alg=fm fb=0 vib=6 noise=10
+  op w=0 m=8 dt=0 lv=40 a=0 d=40 s=0 r=40 ks=0 vs=0
+  op w=4 m=2 dt=0 lv=100 a=5 d=0 s=127 r=40 ks=0 vs=60
+prog 84 alg=fm fb=6 vib=6
+  op w=0 m=2 dt=0 lv=60 a=5 d=60 s=60 r=45 ks=0 vs=40
+  op w=5 m=2 dt=0 lv=100 a=5 d=0 s=127 r=45 ks=0 vs=60
+prog 85 alg=fm fb=0 vib=15
+  op w=0 m=2 dt=0 lv=10 a=30 d=0 s=127 r=50 ks=0 vs=0
+  op w=6 m=2 dt=0 lv=106 a=30 d=0 s=127 r=50 ks=0 vs=60
+prog 86 alg=add fb=0 vib=4
+  op w=0 m=3 dt=0 lv=100 a=5 d=0 s=127 r=45 ks=0 vs=0
+  op w=5 m=2 dt=0 lv=96 a=5 d=0 s=127 r=45 ks=0 vs=60
+prog 87 alg=add fb=0 vib=4
+  op w=0 m=1 dt=0 lv=90 a=5 d=0 s=127 r=45 ks=0 vs=0
+  op w=5 m=2 dt=0 lv=96 a=5 d=0 s=127 r=45 ks=0 vs=60
+prog 88 alg=fm fb=0 vib=6 layer=8
+  op w=0 m=8 dt=0 lv=30 a=0 d=90 s=40 r=100 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=110 a=60 d=0 s=127 r=100 ks=0 vs=40
+prog 89 alg=fm fb=0 vib=4 layer=10
+  op w=0 m=2 dt=0 lv=20 a=80 d=0 s=100 r=100 ks=0 vs=20
+  op w=5 m=2 dt=0 lv=92 a=80 d=0 s=127 r=100 ks=0 vs=40
+prog 90 alg=fm fb=0 vib=4 layer=12
+  op w=0 m=2 dt=0 lv=30 a=30 d=0 s=100 r=85 ks=0 vs=20
+  op w=5 m=2 dt=0 lv=96 a=30 d=0 s=127 r=85 ks=0 vs=50
+prog 91 alg=fm fb=0 vib=10 layer=10
+  op w=0 m=2 dt=0 lv=12 a=85 d=0 s=100 r=100 ks=0 vs=20
+  op w=0 m=2 dt=0 lv=112 a=85 d=0 s=127 r=100 ks=0 vs=40
+prog 92 alg=fm fb=0 vib=6 layer=8
+  op w=0 m=2 dt=0 lv=25 a=90 d=0 s=100 r=95 ks=0 vs=20
+  op w=6 m=2 dt=0 lv=108 a=90 d=0 s=127 r=95 ks=0 vs=40
+prog 93 alg=fm fb=0 vib=4 layer=8
+  op w=0 m=7 dt=0 lv=50 a=70 d=0 s=100 r=100 ks=0 vs=20
+  op w=0 m=2 dt=0 lv=106 a=70 d=0 s=127 r=100 ks=0 vs=40
+prog 94 alg=fm fb=0 vib=6 layer=15
+  op w=0 m=4 dt=0 lv=20 a=85 d=0 s=100 r=105 ks=0 vs=20
+  op w=0 m=2 dt=0 lv=110 a=85 d=0 s=127 r=105 ks=0 vs=40
+prog 95 alg=fm fb=0 vib=4 layer=10
+  op w=0 m=2 dt=0 lv=70 a=105 d=0 s=100 r=90 ks=0 vs=20
+  op w=5 m=2 dt=0 lv=96 a=70 d=0 s=127 r=90 ks=0 vs=40
+prog 96 alg=fm fb=0 trem=30 noise=40
+  op w=0 m=13 dt=0 lv=60 a=0 d=80 s=0 r=80 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=100 a=0 d=100 s=0 r=90 ks=0 vs=40
+prog 97 alg=fm fb=0 vib=6 layer=10
+  op w=0 m=2 dt=0 lv=25 a=70 d=0 s=100 r=100 ks=0 vs=20
+  op w=5 m=2 dt=0 lv=96 a=70 d=0 s=127 r=100 ks=0 vs=40
+prog 98 alg=fm fb=0 layer=10
+  op w=0 m=9 dt=0 lv=40 a=0 d=70 s=0 r=90 ks=0 vs=40
+  op w=0 m=2 dt=0 lv=110 a=0 d=105 s=0 r=95 ks=0 vs=60
+prog 99 alg=fm fb=1 vib=6 layer=10
+  op w=0 m=2 dt=0 lv=40 a=0 d=90 s=30 r=100 ks=0 vs=40
+  op w=0 m=2 dt=0 lv=108 a=0 d=105 s=80 r=100 ks=0 vs=60
+prog 100 alg=fm fb=0 vib=6 layer=12
+  op w=0 m=2 dt=0 lv=30 a=60 d=0 s=100 r=95 ks=0 vs=30
+  op w=5 m=2 dt=0 lv=96 a=60 d=0 s=127 r=95 ks=0 vs=40
+prog 101 alg=fm fb=2 vib=40 flags=2
+  op w=0 m=1 dt=0 lv=80 a=80 d=0 s=100 r=95 ks=0 vs=20
+  op w=0 m=2 dt=0 lv=100 a=80 d=0 s=127 r=95 ks=0 vs=40
+prog 102 alg=fm fb=0 trem=60 layer=8
+  op w=0 m=6 dt=0 lv=30 a=0 d=80 s=20 r=105 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=106 a=10 d=0 s=127 r=105 ks=0 vs=40
+prog 103 alg=fm fb=2 vib=50 flags=2
+  op w=0 m=5 dt=0 lv=70 a=50 d=0 s=100 r=95 ks=0 vs=30
+  op w=0 m=2 dt=0 lv=100 a=50 d=0 s=127 r=95 ks=0 vs=40
+prog 104 alg=fm fb=5
+  op w=0 m=2 dt=0 lv=70 a=0 d=90 s=40 r=70 ks=1 vs=60
+  op w=5 m=2 dt=0 lv=110 a=0 d=100 s=0 r=75 ks=1 vs=90
+prog 105 alg=fm fb=1
+  op w=0 m=6 dt=0 lv=50 a=0 d=50 s=0 r=50 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=88 s=0 r=60 ks=2 vs=90
+prog 106 alg=fm fb=2
+  op w=0 m=6 dt=0 lv=60 a=0 d=50 s=0 r=50 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=85 s=0 r=60 ks=2 vs=90
+prog 107 alg=fm fb=1
+  op w=0 m=4 dt=0 lv=45 a=0 d=60 s=0 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=95 s=0 r=70 ks=2 vs=90
+prog 108 alg=fm fb=0
+  op w=0 m=8 dt=0 lv=25 a=0 d=40 s=0 r=50 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=88 s=0 r=65 ks=2 vs=90
+prog 109 alg=add fb=0
+  op w=0 m=1 dt=0 lv=90 a=10 d=0 s=127 r=40 ks=0 vs=0
+  op w=5 m=2 dt=0 lv=96 a=10 d=0 s=127 r=40 ks=0 vs=0
+prog 110 alg=fm fb=4 vib=12
+  op w=0 m=2 dt=0 lv=60 a=30 d=0 s=100 r=60 ks=1 vs=40
+  op w=0 m=2 dt=0 lv=110 a=30 d=0 s=127 r=60 ks=1 vs=70
+prog 111 alg=fm fb=2 vib=15
+  op w=0 m=2 dt=0 lv=55 a=30 d=0 s=100 r=55 ks=1 vs=40
+  op w=3 m=2 dt=0 lv=106 a=30 d=0 s=127 r=55 ks=1 vs=70
+prog 112 alg=fm fb=0 tr=12
+  op w=0 m=9 dt=0 lv=40 a=0 d=70 s=0 r=70 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=110 a=0 d=95 s=0 r=80 ks=2 vs=90
+prog 113 alg=fm fb=0
+  op w=0 m=7 dt=0 lv=40 a=0 d=60 s=0 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=114 a=0 d=80 s=0 r=65 ks=2 vs=90
+prog 114 alg=fm fb=0
+  op w=0 m=5 dt=0 lv=40 a=0 d=60 s=0 r=60 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=114 a=0 d=90 s=0 r=70 ks=2 vs=90
+prog 115 alg=fm fb=0
+  op w=0 m=5 dt=0 lv=60 a=0 d=30 s=0 r=40 ks=2 vs=60
+  op w=0 m=2 dt=0 lv=118 a=0 d=55 s=0 r=50 ks=2 vs=90
+prog 116 alg=fm fb=0 tr=-12 noise=30
+  op w=0 m=3 dt=0 lv=50 a=0 d=40 s=0 r=60 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=122 a=0 d=85 s=0 r=70 ks=1 vs=90
+prog 117 alg=fm fb=0 noise=20
+  op w=0 m=3 dt=0 lv=30 a=0 d=50 s=0 r=60 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=120 a=0 d=80 s=0 r=65 ks=1 vs=90
+prog 118 alg=fm fb=0 noise=10
+  op w=0 m=2 dt=0 lv=20 a=0 d=50 s=0 r=60 ks=1 vs=60
+  op w=0 m=2 dt=0 lv=120 a=0 d=75 s=0 r=65 ks=1 vs=90
+prog 119 alg=fm fb=0 noise=100
+  op w=0 m=2 dt=0 lv=0 a=105 d=0 s=127 r=50 ks=0 vs=0
+  op w=0 m=2 dt=0 lv=0 a=105 d=0 s=127 r=50 ks=0 vs=40
+prog 120 alg=fm fb=0 noise=70
+  op w=0 m=2 dt=0 lv=0 a=0 d=55 s=0 r=50 ks=0 vs=0
+  op w=0 m=2 dt=0 lv=0 a=0 d=55 s=0 r=50 ks=0 vs=40
+prog 121 alg=fm fb=0 noise=90
+  op w=0 m=2 dt=0 lv=0 a=40 d=0 s=127 r=60 ks=0 vs=0
+  op w=0 m=2 dt=0 lv=0 a=40 d=0 s=127 r=60 ks=0 vs=40
+prog 122 alg=fm fb=0 trem=30 noise=110 flags=2
+  op w=0 m=2 dt=0 lv=0 a=100 d=0 s=127 r=105 ks=0 vs=0
+  op w=0 m=2 dt=0 lv=0 a=100 d=0 s=127 r=105 ks=0 vs=40
+prog 123 alg=fm fb=0 vib=100 flags=1
+  op w=0 m=8 dt=0 lv=20 a=0 d=80 s=0 r=70 ks=0 vs=40
+  op w=0 m=8 dt=0 lv=110 a=0 d=80 s=0 r=70 ks=0 vs=60
+prog 124 alg=fm fb=0 trem=127 flags=1
+  op w=0 m=2 dt=0 lv=0 a=0 d=0 s=127 r=40 ks=0 vs=0
+  op w=4 m=4 dt=0 lv=100 a=0 d=0 s=127 r=40 ks=0 vs=40
+prog 125 alg=fm fb=0 trem=100 noise=80 flags=1
+  op w=0 m=2 dt=0 lv=0 a=30 d=0 s=127 r=60 ks=0 vs=0
+  op w=0 m=2 dt=0 lv=0 a=30 d=0 s=127 r=60 ks=0 vs=40
+prog 126 alg=fm fb=0 trem=40 noise=100 flags=1
+  op w=0 m=2 dt=0 lv=0 a=80 d=0 s=127 r=90 ks=0 vs=0
+  op w=0 m=2 dt=0 lv=0 a=80 d=0 s=127 r=90 ks=0 vs=40
+prog 127 alg=fm fb=0 noise=127
+  op w=0 m=2 dt=0 lv=0 a=0 d=80 s=0 r=60 ks=0 vs=0
+  op w=0 m=2 dt=0 lv=0 a=0 d=80 s=0 r=60 ks=0 vs=40

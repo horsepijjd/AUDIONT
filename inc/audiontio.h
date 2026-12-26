@@ -48,7 +48,11 @@ typedef struct {
     unsigned long  Connected;        /* 0 = USB device unplugged (the card runs on a virtual clock) */
     char           Name[32];         /* card name: "Realtek ALC1220", "Logitech USB Headset" */
     char           DevName[5][32];   /* WinMM product names: wave out, wave in, MIDI out, aux, mixer */
+    unsigned long  IoPort;           /* old cards (HwType >= 20): ISA / LPT base port, 0 = none */
+    unsigned long  Dma;              /* ISA DMA channel, 0xFF = none */
+    unsigned long  MemoryKB;         /* sample memory of the card (GUS), 0 = none */
 } AUDIONT_INFO;
+#define AT_HW_LEGACY 20              /* HwType: 20 PC speaker, 21 LPT DAC, 22 GUS, 23 MPU-401, 24 GUS MIDI, 25 OPL FM */
 
 typedef struct {
     unsigned char  Present;

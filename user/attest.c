@@ -13,6 +13,8 @@
  *   attest dump                      dump codec registers / widgets
  *   attest lines                     show mixer lines
  *   attest setline LINE L R MUTE     set a mixer line
+ *   attest regget KEY NAME           print a registry value below HKLM
+ *   attest regenum KEY               print every value of a key below HKLM
  *   attest tonefmt KIND F MS RATE BITS CH   tone in another format: KIND 1 = IEEE float,
  *                                    2 = extensible PCM, 3 = extensible float (what VLC,
  *                                    browsers and DirectSound / WASAPI layers open)
@@ -406,18 +408,35 @@ static void cmd_info(void)
     n = auxGetNumDevs(); u_printf("aux devices: %d\r\n", n);
     for (i = 0; i < n; i++) if (!auxGetDevCapsW(i, &ax, sizeof(ax)))
         u_printf("  %d: %ls tech=%d\r\n", i, ax.szPname, ax.wTechnology);
-    h = CreateFileW(L"\\\\.\\AudioNT0", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
-    if (h != INVALID_HANDLE_VALUE) {
-        AUDIONT_INFO in; DWORD got;
-        if (DeviceIoControl(h, IOCTL_AUDIONT_GET_INFO, 0, 0, &in, sizeof(in), &got, 0))
-            u_printf("AUDIONT %d.%d on NT %x build %d: %s / %s, irq %d (%s), rec=%d\r\n"
-                     "card name: \"%s\" (wave out \"%s\", wave in \"%s\", midi \"%s\", aux \"%s\", mixer \"%s\")\r\n",
-                     (int)(in.Version >> 8), (int)(in.Version & 0xFF), (int)in.NtVersion, (int)in.NtBuild,
-                     in.Controller, in.Codec, (int)in.Irq, in.InterruptMode ? "interrupt" : "polling",
-                     (int)in.CanRecord, in.Name, in.DevName[0], in.DevName[1], in.DevName[2], in.DevName[3],
-                     in.DevName[4]);
-        CloseHandle(h);
-    } else u_printf("AudioNT0 control device not found (%d)\r\n", (int)GetLastError());
+    {
+        int k;
+        for (k = 0; k < 8; k++) {
+            WCHAR dn[32];
+            wsprintfW(dn, L"\\\\.\\AudioNT%d", k);
+            h = CreateFileW(dn, GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+            if (h == INVALID_HANDLE_VALUE) {
+                if (!k) u_printf("AudioNT0 control device not found (%d)\r\n", (int)GetLastError());
+                break;
+            }
+            {
+                AUDIONT_INFO in; DWORD got;
+                memset(&in, 0, sizeof(in));
+                if (DeviceIoControl(h, IOCTL_AUDIONT_GET_INFO, 0, 0, &in, sizeof(in), &got, 0)) {
+                    u_printf("card %d: AUDIONT %d.%d on NT %x build %d: %s / %s, ", k,
+                             (int)(in.Version >> 8), (int)(in.Version & 0xFF), (int)in.NtVersion, (int)in.NtBuild,
+                             in.Controller, in.Codec);
+                    if (in.HwType >= AT_HW_LEGACY) u_printf("port %x dma %d (%s), rec=%d\r\n", (int)in.IoPort,
+                                                            in.Dma == 0xFF ? -1 : (int)in.Dma,
+                                                            in.InterruptMode ? "interrupt" : "polling", (int)in.CanRecord);
+                    else u_printf("irq %d (%s), rec=%d\r\n", (int)in.Irq, in.InterruptMode ? "interrupt" : "polling",
+                                  (int)in.CanRecord);
+                    u_printf("  card name: \"%s\" (wave out \"%s\", wave in \"%s\", midi \"%s\", aux \"%s\", mixer \"%s\")\r\n",
+                             in.Name, in.DevName[0], in.DevName[1], in.DevName[2], in.DevName[3], in.DevName[4]);
+                }
+            }
+            CloseHandle(h);
+        }
+    }
     MixerInfo();
 }
 
@@ -438,11 +457,17 @@ static void cmd_log(void)
 
 static void cmd_dump(void)
 {
-    static char buf[65536]; DWORD got = 0; HANDLE h = ctl();
-    if (h == INVALID_HANDLE_VALUE) return;
-    if (DeviceIoControl(h, IOCTL_AUDIONT_CODEC_DUMP, 0, 0, buf, sizeof(buf) - 1, &got, 0)) u_out(buf, got);
-    else u_printf("dump failed %d\r\n", (int)GetLastError());
-    CloseHandle(h);
+    static char buf[65536]; DWORD got = 0; HANDLE h; int n;
+    WCHAR name[32];
+    for (n = 0; n < 8; n++) {
+        wsprintfW(name, L"\\\\.\\AudioNT%d", n);
+        h = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+        if (h == INVALID_HANDLE_VALUE) { if (!n) { u_printf("cannot open AudioNT0 (%d)\r\n", (int)GetLastError()); g_fail++; } break; }
+        u_printf("--- card %d\r\n", n);
+        if (DeviceIoControl(h, IOCTL_AUDIONT_CODEC_DUMP, 0, 0, buf, sizeof(buf) - 1, &got, 0)) u_out(buf, got);
+        else u_printf("dump failed %d\r\n", (int)GetLastError());
+        CloseHandle(h);
+    }
 }
 
 static void cmd_stats(void)
@@ -717,6 +742,41 @@ static void cmd_reg(int dw, const WCHAR *key, const WCHAR *name, const WCHAR *va
     RegCloseKey(k);
 }
 
+/* regget KEY NAME: prints a value below HKLM (DWORD or string) */
+static void cmd_regget(const WCHAR *key, const WCHAR *name)
+{
+    HKEY k; DWORD type, len; BYTE buf[512]; char a[260]; LONG r;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k)) { u_printf("  %s: no key\r\n", "regget"); return; }
+    len = sizeof(buf) - 2;
+    r = RegQueryValueExW(k, name, 0, &type, buf, &len);
+    WideCharToMultiByte(CP_ACP, 0, name, -1, a, sizeof(a), 0, 0);
+    if (r) u_printf("  %s: not set\r\n", a);
+    else if (type == REG_DWORD) u_printf("  %s = %u (%xh)\r\n", a, (unsigned)*(DWORD *)buf, (unsigned)*(DWORD *)buf);
+    else if (type == REG_SZ) {
+        char v[260];
+        buf[len] = 0; buf[len + 1] = 0;
+        WideCharToMultiByte(CP_ACP, 0, (const WCHAR *)buf, -1, v, sizeof(v), 0, 0);
+        u_printf("  %s = \"%s\"\r\n", a, v);
+    } else u_printf("  %s: type %u\r\n", a, (unsigned)type);
+    RegCloseKey(k);
+}
+
+/* regenum KEY: every value of a key below HKLM */
+static void cmd_regenum(const WCHAR *key)
+{
+    HKEY k; DWORD i, type, nl, dl; WCHAR name[128]; BYTE buf[512]; char a[128], v[300];
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k)) { u_printf("  no key\r\n"); return; }
+    for (i = 0; ; i++) {
+        nl = 128; dl = sizeof(buf) - 2;
+        if (RegEnumValueW(k, i, name, &nl, 0, &type, buf, &dl)) break;
+        WideCharToMultiByte(CP_ACP, 0, name, -1, a, sizeof(a), 0, 0);
+        if (type == REG_SZ) { buf[dl] = buf[dl + 1] = 0; WideCharToMultiByte(CP_ACP, 0, (WCHAR *)buf, -1, v, sizeof(v), 0, 0); u_printf("  %s = \"%s\"\r\n", a, v); }
+        else if (type == REG_DWORD) u_printf("  %s = %u\r\n", a, (unsigned)*(DWORD *)buf);
+        else u_printf("  %s: type %u\r\n", a, (unsigned)type);
+    }
+    RegCloseKey(k);
+}
+
 /* Drivers32 entries naming audiont.dll: list them, or remove them (drv32 clear) */
 static void cmd_drv32(int clear)
 {
@@ -808,6 +868,8 @@ int main(void)
     }
     else if (!u_wcsicmp(c, L"regsz") && argc >= 5) cmd_reg(0, argv[2], argv[3], argv[4]);
     else if (!u_wcsicmp(c, L"regdw") && argc >= 5) cmd_reg(1, argv[2], argv[3], argv[4]);
+    else if (!u_wcsicmp(c, L"regget") && argc >= 4) cmd_regget(argv[2], argv[3]);
+    else if (!u_wcsicmp(c, L"regenum") && argc >= 3) cmd_regenum(argv[2]);
     else if (!u_wcsicmp(c, L"recsrc") && argc >= 3) cmd_recsrc(u_watoi(argv[2]));
     else if (!u_wcsicmp(c, L"tonefmt") && argc >= 8)
         play_tone_fmt(u_watoi(argv[2]), u_watoi(argv[3]), u_watoi(argv[4]), u_watoi(argv[5]), u_watoi(argv[6]),

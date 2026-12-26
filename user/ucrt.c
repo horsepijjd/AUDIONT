@@ -19,16 +19,16 @@ int u_watoi(const WCHAR *s) { int v = 0, neg = 0; if (*s == '-') { neg = 1; s++;
 
 WCHAR **u_argv(int *argc)
 {
-    static WCHAR buf[1024]; static WCHAR *av[32];
+    static WCHAR buf[4096]; static WCHAR *av[64];
     WCHAR *p = GetCommandLineW(), *o = buf; int n = 0;
-    while (*p && n < 31) {
+    while (*p && n < 63) {
         int q = 0;
         while (*p == ' ' || *p == '\t') p++;
         if (!*p) break;
         av[n++] = o;
         while (*p && (q || (*p != ' ' && *p != '\t'))) {
             if (*p == '"') { q = !q; p++; continue; }
-            if (o < buf + 1023) *o++ = *p;
+            if (o < buf + 4095) *o++ = *p;
             p++;
         }
         *o++ = 0;

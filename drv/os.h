@@ -91,6 +91,8 @@ PVOID OsMdlAddress(PMDL mdl);
 
 /* registry (service Parameters key) */
 ULONG OsRegGetDword(const WCHAR *name, ULONG def);
+BOOLEAN OsRegGetString(const WCHAR *name, char *out, ULONG size);
+ULONG OsReadFilePart(const char *rel, ULONG off, PVOID buf, ULONG len, ULONG *total);
 BOOLEAN OsRegSetDword(const WCHAR *name, ULONG val);
 BOOLEAN OsRegSetBinary(const WCHAR *name, PVOID data, ULONG len);
 ULONG OsRegGetBinary(const WCHAR *name, PVOID data, ULONG len);

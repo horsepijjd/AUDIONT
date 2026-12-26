@@ -5,6 +5,7 @@
  */
 #include "ucrt.h"
 #include "audiontio.h"
+#include "audset.h"
 
 #define COLW      78
 #define SLIDER_H  150
@@ -16,6 +17,7 @@
 #define ID_INFO   302
 #define ID_DIAG   303
 #define ID_SAVE   304
+#define ID_SET    305
 #define TIMER_ID  1
 
 static const WCHAR *g_Names[AT_LINE_COUNT] = { L"Master", L"Wave", L"MIDI Synth", L"CD Audio", L"Line In",
@@ -169,7 +171,7 @@ static void Build(void)
             }
     }
     rc.left = 0; rc.top = 0;
-    rc.right = 16 + (col < 4 ? 4 : col) * COLW;
+    rc.right = 16 + (col < 5 ? 5 : col) * COLW;
     rc.bottom = TOP + 90 + SLIDER_H;
     AdjustWindowRect(&rc, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
     SetWindowPos(g_Wnd, 0, 0, 0, rc.right - rc.left, rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER);
@@ -207,6 +209,15 @@ static void ShowInfo(void)
     Ioctl(IOCTL_AUDIONT_GET_STATS, 0, 0, &st, sizeof(st), 0);
     MultiByteToWideChar(CP_ACP, 0, in.Controller, -1, ctl, 64);
     MultiByteToWideChar(CP_ACP, 0, in.Codec, -1, cod, 64);
+    if (in.HwType >= AT_HW_LEGACY) {
+        WCHAR res[64];
+        if (in.Dma != 0xFF) wsprintfW(res, L"Port %xh, DMA %d", (int)in.IoPort, (int)in.Dma);
+        else wsprintfW(res, L"Port %xh", (int)in.IoPort);
+        if (in.MemoryKB) wsprintfW(res + u_wcslen(res), L", %d KB", (int)in.MemoryKB);
+        wsprintfW(buf, L"AUDIONT %d.%d\r\n\r\nCard: %s\r\n%s\r\nMode: timer polling\r\nRecording: no\r\n\r\n"
+                       L"Timer ticks %d, underruns %d",
+                  (int)(in.Version >> 8), (int)(in.Version & 0xFF), ctl, res, (int)st.Ticks, (int)st.Underruns);
+    } else
     wsprintfW(buf, L"AUDIONT %d.%d\r\n\r\nController: %s\r\nPCI %04x:%04x (subsystem %04x:%04x) at %d:%d.%d, IRQ %d\r\n"
                    L"Codec: %s\r\nMode: %s\r\nRecording: %s\r\n\r\nInterrupts %d, timer ticks %d, underruns %d",
               (int)(in.Version >> 8), (int)(in.Version & 0xFF), ctl, in.VendorId, in.DeviceId, in.SubVendor,
@@ -256,9 +267,13 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         SetFont(b);
         b = CreateWindowExW(0, L"BUTTON", L"Save", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 256, 5, 56, 22, h, (HMENU)ID_SAVE, 0, 0);
         SetFont(b);
+        b = CreateWindowExW(0, L"BUTTON", L"Settings", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 316, 5, 64, 22, h, (HMENU)ID_SET, 0, 0);
+        SetFont(b);
         if (!OpenCard(0)) {
-            MessageBoxW(h, L"The AUDIONT driver is not running.\r\nNo supported AC'97 or HD Audio device was found, "
-                           L"or Windows NT has not been restarted after installation.", L"AUDIONT Mixer", MB_OK | MB_ICONSTOP);
+            if (MessageBoxW(h, L"The AUDIONT driver is not running.\r\nNo supported sound card was found, "
+                               L"or Windows NT has not been restarted after installation.\r\n\r\n"
+                               L"Open the settings?", L"AUDIONT Mixer", MB_YESNO | MB_ICONSTOP) == IDYES)
+                SettingsRun(0, GetModuleHandleW(0), FALSE);
             return -1;
         }
         Build();
@@ -300,6 +315,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         } else if (id == ID_INFO) ShowInfo();
         else if (id == ID_DIAG) Diagnostics();
         else if (id == ID_SAVE) Ioctl(IOCTL_AUDIONT_SAVE, 0, 0, 0, 0, 0);
+        else if (id == ID_SET) SettingsRun(h, GetModuleHandleW(0), FALSE);
         return 0;
     }
     case WM_TIMER: {
@@ -343,6 +359,14 @@ int main(void)
     WNDCLASSW wc;
     MSG msg;
     HWND h;
+    int argc, i;
+    WCHAR **argv = u_argv(&argc);
+    /* audmix /settings: the driver's settings only (the Drivers applet's Setup) */
+    for (i = 1; i < argc; i++)
+        if (!u_wcsicmp(argv[i], L"/settings") || !u_wcsicmp(argv[i], L"-settings")) {
+            SettingsRun(0, GetModuleHandleW(0), TRUE);
+            return 0;
+        }
     memset(&wc, 0, sizeof(wc));
     wc.lpfnWndProc = WndProc;
     wc.hInstance = GetModuleHandleW(0);

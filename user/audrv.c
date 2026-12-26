@@ -965,12 +965,14 @@ LRESULT APIENTRY DriverProc(DWORD_PTR id, HDRVR hdrv, UINT msg, LPARAM p1, LPARA
     case DRV_QUERYCONFIGURE:
         return 1;
     case DRV_CONFIGURE: {
-        WCHAR path[MAX_PATH + 16];
+        /* the Drivers applet's Setup: the driver's settings (audmix /settings) */
+        WCHAR path[MAX_PATH + 16], cmd[MAX_PATH + 32];
         STARTUPINFOW si; PROCESS_INFORMATION pi;
         GetSystemDirectoryW(path, MAX_PATH);
         u_wcscat(path, L"\\audmix.exe");
+        wsprintfW(cmd, L"\"%s\" /settings", path);
         memset(&si, 0, sizeof(si)); si.cb = sizeof(si);
-        if (CreateProcessW(path, 0, 0, 0, FALSE, 0, 0, 0, &si, &pi)) {
+        if (CreateProcessW(path, cmd, 0, 0, FALSE, 0, 0, 0, &si, &pi)) {
             CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
         }
         return DRVCNF_OK;

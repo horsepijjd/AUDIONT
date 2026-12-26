@@ -1,0 +1,3 @@
+LIBRARY audiont.cpl
+EXPORTS
+CPlApplet = CPlApplet@16
